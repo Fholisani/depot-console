@@ -1187,14 +1187,15 @@ paths:
       operationId: listSharedAlbumItems
       summary: Items of a shared album
       description: |
-        No sign-in, album links only. The album's current items that can be opened, in album order, so
-        files added later appear and removed or deleted ones disappear. `thumbnail` tells whether
+        No sign-in, album links only. The album's current items that can be opened, newest upload first
+        unless `sort` says otherwise, so files added later appear and removed or deleted ones disappear. `thumbnail` tells whether
         `/thumbnail` and `/preview` exist for an item; otherwise show a plain tile.
       security: []
       parameters:
         - $ref: '#/components/parameters/ShareToken'
         - $ref: '#/components/parameters/PageCursor'
         - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AlbumItemSort'
       responses:
         '200':
           description: One page of items.
@@ -1478,13 +1479,14 @@ paths:
       operationId: listAlbumItems
       summary: An album's items
       description: |
-        In album order. Deleted files are left out (and come back if undeleted). Items still uploading or
-        being verified are included with their `status`.
+        Newest upload first unless `sort` says otherwise. Deleted files are left out (and come back if
+        undeleted). Items still uploading or being verified are included with their `status`.
       parameters:
         - $ref: '#/components/parameters/XDepotTenant'
         - $ref: '#/components/parameters/AlbumId'
         - $ref: '#/components/parameters/PageCursor'
         - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AlbumItemSort'
       responses:
         '200':
           description: One page of items.
@@ -1793,9 +1795,9 @@ paths:
       operationId: listFiles
       summary: List files
       description: |
-        Files newest first, answered from the database (not search), so new uploads show at once and the
-        list works while search is unavailable. Optionally one folder and one type group. Page with
-        `nextCursor`.
+        Files newest first (or by `sort`), answered from the database (not search), so new uploads show at
+        once and the list works while search is unavailable. Optionally one folder and one type group. Page
+        with `nextCursor`.
       parameters:
         - $ref: '#/components/parameters/XDepotTenant'
         - name: namespace
@@ -1815,6 +1817,7 @@ paths:
           required: false
           description: Opaque `nextCursor` from the previous page.
           schema: { type: string }
+        - $ref: '#/components/parameters/FileSort'
       responses:
         '200':
           description: A page of files.
@@ -2735,6 +2738,23 @@ components:
       schema: { type: string, examples: ['"a3c1f6d2-6f3e-4c5a-9a7d-2b1e0f9c8d7e"'] }
 
   parameters:
+    FileSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        `newest` upload first (default), `oldest` first, file `name` A to Z or `name-desc` Z to A
+        (ignoring case). A cursor only continues the sort it came from.
+      schema: { type: string, enum: [newest, oldest, name, name-desc], default: newest }
+    AlbumItemSort:
+      name: sort
+      in: query
+      required: false
+      description: |
+        `newest` upload first (default), `oldest` first, file `name` A to Z, `name-desc` Z to A
+        (ignoring case), or `album`: the owner's own order (set with `PUT /v1/albums/{albumId}/order`).
+        A cursor only continues the sort it came from.
+      schema: { type: string, enum: [newest, oldest, name, name-desc, album], default: newest }
     AlbumId:
       name: albumId
       in: path

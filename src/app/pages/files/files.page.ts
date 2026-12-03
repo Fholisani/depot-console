@@ -13,7 +13,7 @@ import { RowThumb } from './row-thumb';
 import { DepotApi } from '../../core/api/depot-api.service';
 import type { Observable } from 'rxjs';
 import type {
-  Album, AlbumRef, FileCounts, FileGroupFilter, ListedFile, Namespace, ObjectResult,
+  Album, AlbumRef, FileCounts, FileGroupFilter, FileSort, ListedFile, Namespace, ObjectResult,
 } from '../../core/api/models';
 import { DuplicateGuard } from '../../core/upload/duplicate-guard.service';
 import { AlbumDialogs } from '../../core/ui/album-dialogs.service';
@@ -25,6 +25,7 @@ import { UploadCancelled, UploadPhase, UploadService, UploadTask } from '../../c
 import { uploadStatusText } from '../../core/upload/upload-status';
 import { hiddenObjects } from '../../core/ui/hidden-objects';
 import { describeError, formatBytes } from '../../core/ui/format';
+import { SortSelect } from '../../core/ui/sort-select';
 
 /** Recent uploads survive a reload for the rest of the browser session. */
 const RECENT_KEY = 'depot.recentUploads';
@@ -52,7 +53,7 @@ interface UploadJob {
 @Component({
   selector: 'app-files',
   imports: [
-    DatePipe, FileTile, MediaViewer, RowThumb, RouterLink, IonButton, IonCheckbox, IonItem, IonLabel, IonList, IonNote,
+    DatePipe, FileTile, MediaViewer, RowThumb, RouterLink, SortSelect, IonButton, IonCheckbox, IonItem, IonLabel, IonList, IonNote,
     IonProgressBar, IonSearchbar, IonSelect, IonSelectOption, IonSpinner, IonText,
   ],
   template: `
@@ -88,6 +89,7 @@ interface UploadJob {
             </ion-button>
           }
         }
+        <app-sort-select class="sort" [value]="sort()" (changed)="setSort($event)" />
       </div>
     }
     @if (message()) { <ion-text color="success"><p role="status">{{ message() }}</p></ion-text> }
@@ -227,7 +229,8 @@ interface UploadJob {
     .toolbar { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: 0.75rem; align-items: center; }
     .upload { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.5rem 0; }
     .job { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
-    .groups { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; }
+    .groups { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.5rem 0; align-items: center; }
+    .groups .sort { margin-left: auto; }
     .groups ion-button { margin: 0; --border-radius: 999px; text-transform: none; }
     .status { font-size: 0.85rem; }
     .controls { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
@@ -278,6 +281,8 @@ export class FilesPage implements OnInit {
   protected readonly hits = signal<ListedFile[]>([]);
   /** Type tab: all, pictures, videos, documents, other. */
   protected readonly group = signal<FileGroupFilter>('all');
+  /** List order; search results keep their own (best match first). */
+  protected readonly sort = signal<FileSort>('newest');
   protected readonly counts = signal<FileCounts | null>(null);
   protected readonly searching = signal(false);
   private readonly duplicates = inject(DuplicateGuard);
@@ -553,6 +558,12 @@ export class FilesPage implements OnInit {
       this.load(true);
     }
   }
+  protected setSort(value: string): void {
+    if (value !== this.sort()) {
+      this.sort.set(value as FileSort);
+      this.load(true);
+    }
+  }
   protected countFor(g: FileGroupFilter): number {
     const c = this.counts();
     return c ? c[g] : 0;
@@ -587,7 +598,7 @@ export class FilesPage implements OnInit {
     }
     const page: Observable<{ items: ListedFile[]; nextCursor?: string | null }> = this.searching()
       ? this.api.search({ q: this.query, namespace, size: 25, cursor })
-      : this.api.files({ namespace, group: this.group(), size: 50, cursor });
+      : this.api.files({ namespace, group: this.group(), size: 50, cursor, sort: this.sort() });
     page.subscribe({
       next: (r) => {
         const hidden = hiddenObjects();

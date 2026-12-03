@@ -4,7 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { IonButton, IonNote, IonProgressBar, IonSpinner, IonText } from '@ionic/angular';
 import { DepotApi } from '../../core/api/depot-api.service';
 import { ApiError } from '../../core/api/api-error';
-import type { SharedItem, SharedLink } from '../../core/api/models';
+import type { AlbumItemSort, SharedItem, SharedLink } from '../../core/api/models';
 import { UploadCancelled, type UploadPhase, UploadTask } from '../../core/upload/upload.service';
 import { uploadStatusText } from '../../core/upload/upload-status';
 import { describeError, formatBytes } from '../../core/ui/format';
@@ -12,6 +12,7 @@ import type { MediaKind } from '../../core/ui/media';
 import { MediaViewer, type ViewerItem, type ViewerSourceFn } from '../../core/ui/media-viewer';
 import { currentEnvironment } from '../../core/slot/slot.service';
 import { FileTile } from '../files/file-tile';
+import { SortSelect } from '../../core/ui/sort-select';
 
 /** One file a visitor is adding to the album. */
 interface VisitorUpload {
@@ -47,7 +48,9 @@ const KIND_LABEL: Record<string, string> = {
  */
 @Component({
   selector: 'app-share',
-  imports: [DatePipe, FileTile, IonButton, IonNote, IonProgressBar, IonSpinner, IonText, MediaViewer, RouterLink],
+  imports: [
+    DatePipe, FileTile, IonButton, IonNote, IonProgressBar, IonSpinner, IonText, MediaViewer, RouterLink, SortSelect,
+  ],
   template: `
     <section class="container share" [class.wide]="link()?.target === 'album'">
       @if (env !== 'active') {
@@ -101,6 +104,11 @@ const KIND_LABEL: Record<string, string> = {
                   }
                 </div>
               }
+            </div>
+          }
+          @if ((link()?.itemCount ?? 0) > 1) {
+            <div class="order">
+              <app-sort-select [value]="sort()" [albumOrder]="true" (changed)="setSort($event)" />
             </div>
           }
           <div class="grid">
@@ -174,6 +182,7 @@ const KIND_LABEL: Record<string, string> = {
     h1 { font-size: 1.6rem; margin: 0.5rem 0; word-break: break-word; }
     .desc { font-size: 1.05rem; white-space: pre-wrap; }
     .meta { color: var(--ion-color-medium); }
+    .order { display: flex; justify-content: flex-end; margin: 0.25rem 0; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem;
       margin: 1.25rem 0; text-align: left; }
     .foot { margin-top: 2rem; font-size: 0.9rem; }
@@ -196,6 +205,8 @@ export class SharePage implements OnInit {
   // ---------------------------------------------------------------- albums
   protected readonly items = signal<SharedItem[]>([]);
   protected readonly cursor = signal<string | null>(null);
+  /** Newest upload first by default; "Album order" is the owner's own order. */
+  protected readonly sort = signal<AlbumItemSort>('newest');
   protected readonly loadingMore = signal(false);
   protected readonly viewIndex = signal<number | null>(null);
   protected readonly viewerItems = computed<ViewerItem[]>(() => this.items().map((i) => ({
@@ -229,13 +240,29 @@ export class SharePage implements OnInit {
     });
   }
 
+  protected setSort(value: AlbumItemSort): void {
+    if (value !== this.sort()) {
+      this.sort.set(value);
+      this.viewIndex.set(null);
+      this.items.set([]);
+      this.cursor.set(null);
+      this.loadMore();
+    }
+  }
+
   protected loadMore(): void {
     if (this.loadingMore() || (this.items().length > 0 && !this.cursor())) {
       return;
     }
     this.loadingMore.set(true);
-    this.api.sharedItems(this.token, this.cursor() ?? undefined).subscribe({
+    const sort = this.sort();
+    this.api.sharedItems(this.token, this.cursor() ?? undefined, 60, sort).subscribe({
       next: (page) => {
+        if (sort !== this.sort()) {
+          this.loadingMore.set(false);   // the sort changed while this page loaded: load the new order
+          this.loadMore();
+          return;
+        }
         this.items.update((list) => [...list, ...page.items]);
         this.cursor.set(page.nextCursor ?? null);
         this.loadingMore.set(false);

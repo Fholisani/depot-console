@@ -9,7 +9,7 @@ import {
 } from '@ionic/angular';
 import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
-import type { Album, AlbumItem, Namespace, Share, ShareItemStat } from '../../core/api/models';
+import type { Album, AlbumItem, AlbumItemSort, Namespace, Share, ShareItemStat } from '../../core/api/models';
 import { currentEnvironment, previewVersion, shareLinkFor } from '../../core/slot/slot.service';
 import { SessionService } from '../../core/tenant/session.service';
 import { UploadCancelled, UploadPhase, UploadService, UploadTask } from '../../core/upload/upload.service';
@@ -18,6 +18,7 @@ import { DuplicateGuard } from '../../core/upload/duplicate-guard.service';
 import { AlbumDialogs } from '../../core/ui/album-dialogs.service';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { describeError, formatBytes } from '../../core/ui/format';
+import { SortSelect } from '../../core/ui/sort-select';
 import { extendedMessage, linkStats, type MediaKind } from '../../core/ui/media';
 import { MediaViewer, type ViewerItem } from '../../core/ui/media-viewer';
 import {
@@ -51,7 +52,7 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
 @Component({
   selector: 'app-album',
   imports: [
-    DatePipe, FileTile, FormsModule, MediaViewer, RouterLink, IonButton, IonCard, IonCardContent, IonCardHeader,
+    DatePipe, FileTile, FormsModule, MediaViewer, RouterLink, SortSelect, IonButton, IonCard, IonCardContent, IonCardHeader,
     IonCardTitle, IonInput, IonNote, IonProgressBar, IonSelect, IonSelectOption, IonSpinner, IonText, IonToggle,
   ],
   template: `
@@ -138,6 +139,9 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
       }
       @if (items().length === 0 && !loadingItems()) {
         <p>This album is empty. Use Add files to pick files you already have, or Upload to add new ones.</p>
+      }
+      @if (items().length > 1) {
+        <div class="order"><app-sort-select [value]="sort()" [albumOrder]="true" (changed)="setSort($event)" /></div>
       }
       <div class="grid">
         @for (item of items(); track item.objectId; let i = $index) {
@@ -251,6 +255,7 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
     .job .controls { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
     .select-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap;
       padding: 0.4rem 0.6rem; margin: 0.25rem 0; border-radius: 10px; background: var(--ion-color-primary-tint, #e8edff); }
+    .order { display: flex; justify-content: flex-end; margin-top: 0.5rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0.75rem 0 1rem; }
     .share-row { display: grid; gap: 0.25rem; margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--ion-color-light-shade); }
     .wrap { word-break: break-all; }
@@ -273,6 +278,8 @@ export class AlbumPage implements OnInit {
   protected readonly album = signal<Album | null>(null);
   protected readonly items = signal<AlbumItem[]>([]);
   protected readonly cursor = signal<string | null>(null);
+  /** Newest upload first by default; "Album order" is the order set with Move to start. */
+  protected readonly sort = signal<AlbumItemSort>('newest');
   protected readonly loadingItems = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal<string | null>(null);
@@ -318,13 +325,24 @@ export class AlbumPage implements OnInit {
     this.loadItems(true);
   }
 
+  protected setSort(value: AlbumItemSort): void {
+    if (value !== this.sort()) {
+      this.sort.set(value);
+      this.loadItems(true);
+    }
+  }
+
   protected loadItems(reset: boolean): void {
-    if (this.loadingItems() || (!reset && !this.cursor())) {
+    if ((this.loadingItems() && !reset) || (!reset && !this.cursor())) {
       return;
     }
     this.loadingItems.set(true);
-    this.api.albumItems(this.id, reset ? undefined : (this.cursor() ?? undefined)).subscribe({
+    const sort = this.sort();
+    this.api.albumItems(this.id, reset ? undefined : (this.cursor() ?? undefined), 100, sort).subscribe({
       next: (page) => {
+        if (sort !== this.sort()) {
+          return;                       // the sort changed while this page loaded; its own load follows
+        }
         this.items.set(reset ? page.items : [...this.items(), ...page.items]);
         this.cursor.set(page.nextCursor ?? null);
         this.loadingItems.set(false);
@@ -378,8 +396,9 @@ export class AlbumPage implements OnInit {
   protected moveToFront(): void {
     const chosen = this.items().filter((i) => this.selected().has(i.objectId)).map((i) => i.objectId);
     this.run(() => this.api.reorderAlbum(this.id, chosen), () => {
-      this.message.set(`Moved ${chosen.length} to the start.`);
+      this.message.set(`Moved ${chosen.length} to the start. Showing the album order.`);
       this.selected.set(new Set());
+      this.sort.set('album');           // the move is only visible in the album's own order
       this.loadItems(true);
     });
   }

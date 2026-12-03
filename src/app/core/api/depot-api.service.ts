@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, retry, throwError, timer } from 'rxjs'
 import { APP_CONFIG } from '../config/app-config';
 import { ApiError } from './api-error';
 import type {
-  Album, AlbumAddResult, BillingOverview, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, FirstLogin, LifecyclePreview, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
+  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, FirstLogin, LifecyclePreview, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
 } from './models';
 
 /** What a shared album item's URL points at: the 480 px tile, the 1600 px preview, or the file. */
@@ -181,8 +181,10 @@ export class DepotApi {
     );
   }
 
-  /** Files newest first from the database (works while search is unavailable). */
-  files(query: { namespace?: string; group?: FileGroupFilter; size?: number; cursor?: string }): Observable<FilePage> {
+  /** Files from the database, newest first unless `sort` says otherwise (works while search is unavailable). */
+  files(query: {
+    namespace?: string; group?: FileGroupFilter; size?: number; cursor?: string; sort?: FileSort;
+  }): Observable<FilePage> {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== '' && !(key === 'group' && value === 'all')) {
@@ -276,10 +278,13 @@ export class DepotApi {
     return this.send<void>('DELETE', `/v1/albums/${id}`);
   }
 
-  albumItems(id: string, cursor?: string, limit = 100): Observable<AlbumItemPage> {
+  albumItems(id: string, cursor?: string, limit = 100, sort?: AlbumItemSort): Observable<AlbumItemPage> {
     let params = new HttpParams().set('limit', limit);
     if (cursor) {
       params = params.set('cursor', cursor);
+    }
+    if (sort) {
+      params = params.set('sort', sort);
     }
     return this.get<AlbumItemPage>(`/v1/albums/${id}/items`, params);
   }
@@ -341,10 +346,13 @@ export class DepotApi {
   }
 
   /** Public: one page of a shared album's items. */
-  sharedItems(token: string, cursor?: string, limit = 60): Observable<SharedItemPage> {
+  sharedItems(token: string, cursor?: string, limit = 60, sort?: AlbumItemSort): Observable<SharedItemPage> {
     let params = new HttpParams().set('limit', limit);
     if (cursor) {
       params = params.set('cursor', cursor);
+    }
+    if (sort) {
+      params = params.set('sort', sort);
     }
     return this.get<SharedItemPage>(`/v1/share/${encodeURIComponent(token)}/items`, params);
   }

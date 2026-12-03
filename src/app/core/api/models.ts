@@ -6,6 +6,7 @@
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
+type Parameters = components['parameters'];
 
 export type TenantInfo = Schemas['TenantInfo'];
 export type FirstLogin = Schemas['FirstLogin'];
@@ -15,6 +16,10 @@ export type Namespace = Schemas['Namespace'];
 /** Every field is optional on the wire: create applies defaults, update keeps what is missing. */
 export type NamespaceSettings = Partial<Schemas['NamespaceSettings']>;
 export type UsageReport = Schemas['UsageReport'];
+/** Order of the file list: newest (default), oldest, name, name-desc. */
+export type FileSort = Parameters['FileSort'];
+/** Order of an album's items: as {@link FileSort}, or `album` (the owner's own order). */
+export type AlbumItemSort = Parameters['AlbumItemSort'];
 export type PlanOffer = Schemas['PlanOffer'];
 export type PlanRequest = Schemas['PlanRequest'];
 export type BillingOverview = Schemas['BillingOverview'];

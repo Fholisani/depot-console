@@ -720,8 +720,8 @@ export interface paths {
         };
         /**
          * Items of a shared album
-         * @description No sign-in, album links only. The album's current items that can be opened, in album order, so
-         *     files added later appear and removed or deleted ones disappear. `thumbnail` tells whether
+         * @description No sign-in, album links only. The album's current items that can be opened, newest upload first
+         *     unless `sort` says otherwise, so files added later appear and removed or deleted ones disappear. `thumbnail` tells whether
          *     `/thumbnail` and `/preview` exist for an item; otherwise show a plain tile.
          */
         get: operations["listSharedAlbumItems"];
@@ -954,8 +954,8 @@ export interface paths {
         };
         /**
          * An album's items
-         * @description In album order. Deleted files are left out (and come back if undeleted). Items still uploading or
-         *     being verified are included with their `status`.
+         * @description Newest upload first unless `sort` says otherwise. Deleted files are left out (and come back if
+         *     undeleted). Items still uploading or being verified are included with their `status`.
          */
         get: operations["listAlbumItems"];
         put?: never;
@@ -1154,9 +1154,9 @@ export interface paths {
         };
         /**
          * List files
-         * @description Files newest first, answered from the database (not search), so new uploads show at once and the
-         *     list works while search is unavailable. Optionally one folder and one type group. Page with
-         *     `nextCursor`.
+         * @description Files newest first (or by `sort`), answered from the database (not search), so new uploads show at
+         *     once and the list works while search is unavailable. Optionally one folder and one type group. Page
+         *     with `nextCursor`.
          */
         get: operations["listFiles"];
         put?: never;
@@ -3545,6 +3545,17 @@ export interface components {
         };
     };
     parameters: {
+        /**
+         * @description `newest` upload first (default), `oldest` first, file `name` A to Z or `name-desc` Z to A
+         *     (ignoring case). A cursor only continues the sort it came from.
+         */
+        FileSort: "newest" | "oldest" | "name" | "name-desc";
+        /**
+         * @description `newest` upload first (default), `oldest` first, file `name` A to Z, `name-desc` Z to A
+         *     (ignoring case), or `album`: the owner's own order (set with `PUT /v1/albums/{albumId}/order`).
+         *     A cursor only continues the sort it came from.
+         */
+        AlbumItemSort: "newest" | "oldest" | "name" | "name-desc" | "album";
         AlbumId: string;
         /** @description The secret part of a share link. */
         ShareToken: string;
@@ -4870,6 +4881,12 @@ export interface operations {
                 cursor?: components["parameters"]["PageCursor"];
                 /** @description Items per page (1 to 200, default 100). */
                 limit?: components["parameters"]["PageLimit"];
+                /**
+                 * @description `newest` upload first (default), `oldest` first, file `name` A to Z, `name-desc` Z to A
+                 *     (ignoring case), or `album`: the owner's own order (set with `PUT /v1/albums/{albumId}/order`).
+                 *     A cursor only continues the sort it came from.
+                 */
+                sort?: components["parameters"]["AlbumItemSort"];
             };
             header?: never;
             path: {
@@ -5241,6 +5258,12 @@ export interface operations {
                 cursor?: components["parameters"]["PageCursor"];
                 /** @description Items per page (1 to 200, default 100). */
                 limit?: components["parameters"]["PageLimit"];
+                /**
+                 * @description `newest` upload first (default), `oldest` first, file `name` A to Z, `name-desc` Z to A
+                 *     (ignoring case), or `album`: the owner's own order (set with `PUT /v1/albums/{albumId}/order`).
+                 *     A cursor only continues the sort it came from.
+                 */
+                sort?: components["parameters"]["AlbumItemSort"];
             };
             header?: {
                 /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
@@ -5643,6 +5666,11 @@ export interface operations {
                 size?: number;
                 /** @description Opaque `nextCursor` from the previous page. */
                 cursor?: string;
+                /**
+                 * @description `newest` upload first (default), `oldest` first, file `name` A to Z or `name-desc` Z to A
+                 *     (ignoring case). A cursor only continues the sort it came from.
+                 */
+                sort?: components["parameters"]["FileSort"];
             };
             header?: {
                 /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
