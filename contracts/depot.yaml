@@ -1293,6 +1293,69 @@ paths:
               schema: { type: string, contentMediaType: application/zip }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /v1/objects/{id}/facts:
+    get:
+      tags: [Objects]
+      operationId: getMediaFacts
+      summary: When and where a photo or video was taken
+      description: |
+        The facts read from the current version: date taken and where that date came from, GPS position,
+        device and size. 404 for files that are not photos or videos, or whose facts are not read yet.
+      parameters:
+        - $ref: '#/components/parameters/XDepotTenant'
+        - $ref: '#/components/parameters/ObjectId'
+      responses:
+        '200':
+          description: The facts.
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaFactsResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Objects]
+      operationId: setMediaTakenAt
+      summary: Set the date taken by hand
+      description: The date set here wins over every date read from the file, until it is removed.
+      parameters:
+        - $ref: '#/components/parameters/XDepotTenant'
+        - $ref: '#/components/parameters/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [takenAt]
+              properties:
+                takenAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The facts with the new date.
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaFactsResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/objects/{id}/facts/taken:
+    delete:
+      tags: [Objects]
+      operationId: clearMediaTakenAt
+      summary: Remove a date set by hand
+      description: The date is read from the file again.
+      parameters:
+        - $ref: '#/components/parameters/XDepotTenant'
+        - $ref: '#/components/parameters/ObjectId'
+      responses:
+        '204': { description: Removed; the facts are read again. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/objects/{id}/thumbnail:
     get:
       tags: [Objects]
@@ -2710,6 +2773,46 @@ paths:
                       queued: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/operator/facts:
+    get:
+      tags: [Operator]
+      operationId: operatorFactsCounts
+      summary: Media facts progress
+      description: How many photos and videos have their facts (done), are waiting, were read by an older reader (outdated), and how many have a GPS position.
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Counts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FactsCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/operator/facts/sweep:
+    post:
+      tags: [Operator]
+      operationId: operatorFactsSweep
+      summary: Ask for the facts of photos and videos that have none
+      description: |
+        Queues facts requests (at most 1000 per call) for photos and videos without facts, or read by an older
+        reader, instead of waiting for the worker's hourly sweep.
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Counts, plus how many requests were queued.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/FactsCounts' }
+                  - type: object
+                    required: [queued]
+                    properties:
+                      queued: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
 # =====================================================================================================
 components:
@@ -3718,6 +3821,15 @@ components:
         poster:
           type: boolean
           description: True when the file is a video whose poster exists (served by /thumbnail).
+        takenAt:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            When the photo or video was taken, once its facts are read: from the file, else the date in its
+            name, else the upload time (both approximate), or a date set by the owner. Null until read.
+        takenApprox:
+          type: boolean
+          description: True when takenAt comes from the file name or the upload time.
     MediaCounts:
       type: object
       required: [done, failed, waiting, outdated]
@@ -3729,6 +3841,37 @@ components:
           type: integer
           format: int64
           description: Done videos whose length and recording date were read by an older reader and are read again by the sweep.
+    FactsCounts:
+      type: object
+      required: [done, waiting, outdated, with_position]
+      properties:
+        done: { type: integer, format: int64 }
+        waiting: { type: integer, format: int64 }
+        outdated: { type: integer, format: int64 }
+        with_position: { type: integer, format: int64, description: Done files that have a GPS position. }
+    MediaFacts:
+      type: object
+      description: |
+        What was read from a photo or video. Owner side only: never shown on share links or to visitors.
+      required: [status, takenApprox]
+      properties:
+        status: { type: string, enum: [REQUESTED, PROCESSING, DONE, FAILED] }
+        takenAt: { type: [string, 'null'], format: date-time }
+        takenSource:
+          type: [string, 'null']
+          enum: [file, filename, upload, manual, null]
+          description: Where takenAt came from. A manual date wins over every date read from the file.
+        takenApprox: { type: boolean, description: True for dates from the file name or the upload time. }
+        lat: { type: [number, 'null'], format: double }
+        lon: { type: [number, 'null'], format: double }
+        accuracyM: { type: [number, 'null'], format: float, description: GPS horizontal accuracy in metres, when the file records it. }
+        altitudeM: { type: [number, 'null'], format: float }
+        deviceMake: { type: [string, 'null'] }
+        deviceModel: { type: [string, 'null'] }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+    MediaFactsResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/MediaFacts' } } }]
     FilePage:
       type: object
       required: [items]

@@ -821,6 +821,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/objects/{id}/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When and where a photo or video was taken
+         * @description The facts read from the current version: date taken and where that date came from, GPS position,
+         *     device and size. 404 for files that are not photos or videos, or whose facts are not read yet.
+         */
+        get: operations["getMediaFacts"];
+        /**
+         * Set the date taken by hand
+         * @description The date set here wins over every date read from the file, until it is removed.
+         */
+        put: operations["setMediaTakenAt"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/objects/{id}/facts/taken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a date set by hand
+         * @description The date is read from the file again.
+         */
+        delete: operations["clearMediaTakenAt"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/objects/{id}/thumbnail": {
         parameters: {
             query?: never;
@@ -1876,6 +1921,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/facts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Media facts progress
+         * @description How many photos and videos have their facts (done), are waiting, were read by an older reader (outdated), and how many have a GPS position.
+         */
+        get: operations["operatorFactsCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/facts/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for the facts of photos and videos that have none
+         * @description Queues facts requests (at most 1000 per call) for photos and videos without facts, or read by an older
+         *     reader, instead of waiting for the worker's hourly sweep.
+         */
+        post: operations["operatorFactsSweep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2495,6 +2581,14 @@ export interface components {
             recordedAt?: string | null;
             /** @description True when the file is a video whose poster exists (served by /thumbnail). */
             poster: boolean;
+            /**
+             * Format: date-time
+             * @description When the photo or video was taken, once its facts are read: from the file, else the date in its
+             *     name, else the upload time (both approximate), or a date set by the owner. Null until read.
+             */
+            takenAt?: string | null;
+            /** @description True when takenAt comes from the file name or the upload time. */
+            takenApprox?: boolean;
         };
         MediaCounts: {
             /** Format: int64 */
@@ -2508,6 +2602,51 @@ export interface components {
              * @description Done videos whose length and recording date were read by an older reader and are read again by the sweep.
              */
             outdated: number;
+        };
+        FactsCounts: {
+            /** Format: int64 */
+            done: number;
+            /** Format: int64 */
+            waiting: number;
+            /** Format: int64 */
+            outdated: number;
+            /**
+             * Format: int64
+             * @description Done files that have a GPS position.
+             */
+            with_position: number;
+        };
+        /** @description What was read from a photo or video. Owner side only: never shown on share links or to visitors. */
+        MediaFacts: {
+            /** @enum {string} */
+            status: "REQUESTED" | "PROCESSING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            takenAt?: string | null;
+            /**
+             * @description Where takenAt came from. A manual date wins over every date read from the file.
+             * @enum {string|null}
+             */
+            takenSource?: "file" | "filename" | "upload" | "manual" | null;
+            /** @description True for dates from the file name or the upload time. */
+            takenApprox: boolean;
+            /** Format: double */
+            lat?: number | null;
+            /** Format: double */
+            lon?: number | null;
+            /**
+             * Format: float
+             * @description GPS horizontal accuracy in metres
+             */
+            accuracyM?: number | null;
+            /** Format: float */
+            altitudeM?: number | null;
+            deviceMake?: string | null;
+            deviceModel?: string | null;
+            width?: number | null;
+            height?: number | null;
+        };
+        MediaFactsResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["MediaFacts"];
         };
         FilePage: {
             items: components["schemas"]["FileItem"][];
@@ -5017,6 +5156,101 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getMediaFacts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The facts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaFactsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setMediaTakenAt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    takenAt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The facts with the new date. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaFactsResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    clearMediaTakenAt: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; the facts are read again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getThumbnail: {
         parameters: {
             query?: never;
@@ -6792,6 +7026,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaCounts"] & {
+                        queued: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    operatorFactsCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactsCounts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    operatorFactsSweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts, plus how many requests were queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactsCounts"] & {
                         queued: number;
                     };
                 };
