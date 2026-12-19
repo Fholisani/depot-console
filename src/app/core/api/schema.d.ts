@@ -1842,7 +1842,8 @@ export interface paths {
         };
         /**
          * Video poster progress
-         * @description How many videos have a poster (done), could not be read (failed) or are waiting.
+         * @description How many videos have a poster (done), could not be read (failed) or are waiting, and how many
+         *     done videos are still to be read again by the current reader (outdated).
          */
         get: operations["operatorMediaCounts"];
         put?: never;
@@ -1864,8 +1865,9 @@ export interface paths {
         put?: never;
         /**
          * Ask for posters of videos that have none
-         * @description Queues poster requests (at most 1000 per call) for videos without a poster, instead of waiting for
-         *     the worker's hourly sweep. The worker makes them in the background, several at once.
+         * @description Queues poster requests (at most 1000 per call) for videos without a poster, and re-reads (ffprobe only,
+         *     the poster is kept) for videos whose facts were read by an older reader, instead of waiting for the
+         *     worker's hourly sweep. The worker does them in the background, several at once.
          */
         post: operations["operatorMediaSweep"];
         delete?: never;
@@ -2501,6 +2503,11 @@ export interface components {
             failed: number;
             /** Format: int64 */
             waiting: number;
+            /**
+             * Format: int64
+             * @description Done videos whose length and recording date were read by an older reader and are read again by the sweep.
+             */
+            outdated: number;
         };
         FilePage: {
             items: components["schemas"]["FileItem"][];
