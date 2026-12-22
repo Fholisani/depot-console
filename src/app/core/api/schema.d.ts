@@ -2615,6 +2615,30 @@ export interface components {
              * @description Done files that have a GPS position.
              */
             with_position: number;
+            /**
+             * Format: int64
+             * @description Files whose places were looked up.
+             */
+            with_places?: number;
+            /**
+             * Format: int64
+             * @description Files with a position whose places are not looked up yet (the places data may not be loaded).
+             */
+            waiting_for_places?: number;
+        };
+        FilePlace: {
+            /** @description For example Montecasino, Fourways, Johannesburg, Gauteng. */
+            name: string;
+            /** @enum {string} */
+            kind: "venue" | "area" | "suburb" | "city" | "province" | "country";
+            /**
+             * @description gps is from the file's own position.
+             * @enum {string}
+             */
+            source: "gps" | "inherited";
+            /** Format: float */
+            confidence: number;
+            approx: boolean;
         };
         /** @description What was read from a photo or video. Owner side only: never shown on share links or to visitors. */
         MediaFacts: {
@@ -2644,6 +2668,11 @@ export interface components {
             deviceModel?: string | null;
             width?: number | null;
             height?: number | null;
+            /**
+             * @description Where it was taken, from the GPS position and the offline OpenStreetMap copy, most specific first
+             *     (venue, area, suburb, city, province, country). Empty without a position or before the places data is loaded.
+             */
+            places?: components["schemas"]["FilePlace"][];
         };
         MediaFactsResponse: components["schemas"]["Envelope"] & {
             data?: components["schemas"]["MediaFacts"];

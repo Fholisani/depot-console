@@ -3849,6 +3849,17 @@ components:
         waiting: { type: integer, format: int64 }
         outdated: { type: integer, format: int64 }
         with_position: { type: integer, format: int64, description: Done files that have a GPS position. }
+        with_places: { type: integer, format: int64, description: Files whose places were looked up. }
+        waiting_for_places: { type: integer, format: int64, description: Files with a position whose places are not looked up yet (the places data may not be loaded). }
+    FilePlace:
+      type: object
+      required: [name, kind, source, confidence, approx]
+      properties:
+        name: { type: string, description: 'For example Montecasino, Fourways, Johannesburg, Gauteng.' }
+        kind: { type: string, enum: [venue, area, suburb, city, province, country] }
+        source: { type: string, enum: [gps, inherited], description: gps is from the file's own position. }
+        confidence: { type: number, format: float, minimum: 0, maximum: 1 }
+        approx: { type: boolean }
     MediaFacts:
       type: object
       description: |
@@ -3870,6 +3881,12 @@ components:
         deviceModel: { type: [string, 'null'] }
         width: { type: [integer, 'null'] }
         height: { type: [integer, 'null'] }
+        places:
+          type: array
+          description: |
+            Where it was taken, from the GPS position and the offline OpenStreetMap copy, most specific first
+            (venue, area, suburb, city, province, country). Empty without a position or before the places data is loaded.
+          items: { $ref: '#/components/schemas/FilePlace' }
     MediaFactsResponse:
       allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/MediaFacts' } } }]
     FilePage:
