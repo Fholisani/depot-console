@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, retry, throwError, timer } from 'rxjs'
 import { APP_CONFIG } from '../config/app-config';
 import { ApiError } from './api-error';
 import type {
-  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, FirstLogin, LifecyclePreview, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
+  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, FirstLogin, LifecyclePreview, MediaFacts, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
 } from './models';
 
 /** What a shared album item's URL points at: the 480 px tile, the 1600 px preview, or the file. */
@@ -18,6 +18,13 @@ export interface SearchQuery {
   tag?: string[];
   size?: number;
   cursor?: string;
+  /** A date (2024-03-09) or time; only files taken on or after it. */
+  takenFrom?: string;
+  takenTo?: string;
+  /** A place name at any level (Montecasino, Fourways, Joburg). */
+  place?: string;
+  device?: string;
+  sort?: 'created' | 'taken';
 }
 
 /**
@@ -229,6 +236,16 @@ export class DepotApi {
     return this.send<RestoreResult>('POST', `/v1/objects/${id}/versions/${versionId}/restore`);
   }
 
+  /** When and where a photo or video was taken; 404 for other files and files not read yet. */
+  facts(id: string): Observable<MediaFacts> {
+    return this.get<MediaFacts>(`/v1/objects/${id}/facts`);
+  }
+  setTakenAt(id: string, takenAt: string): Observable<MediaFacts> {
+    return this.send<MediaFacts>('PUT', `/v1/objects/${id}/facts`, { takenAt });
+  }
+  clearTakenAt(id: string): Observable<void> {
+    return this.send<void>('DELETE', `/v1/objects/${id}/facts/taken`);
+  }
   tags(id: string): Observable<Tags> {
     return this.get<Tags>(`/v1/objects/${id}/tags`);
   }

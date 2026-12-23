@@ -2541,6 +2541,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             tags: components["schemas"]["Tags"];
+            /**
+             * Format: date-time
+             * @description When a photo or video was taken, when known (see takenSource).
+             */
+            takenAt?: string;
+            /** @description True for dates from the file name or the upload time. */
+            takenApprox?: boolean;
+            /** @enum {string} */
+            takenSource?: "file" | "filename" | "upload" | "manual";
+            deviceMake?: string;
+            deviceModel?: string;
+            /** @description Whether the file has a GPS position (the position is only in the facts endpoint). */
+            hasPosition?: boolean;
+            /** @description Names of the places the file was taken at, with aliases. */
+            placeNames?: string[];
         };
         SearchResults: {
             items: components["schemas"]["SearchHit"][];
@@ -5892,13 +5907,23 @@ export interface operations {
     searchObjects: {
         parameters: {
             query?: {
-                /** @description Free text over filename and external reference. */
+                /** @description Free text over filename, external reference, the places a photo or video was taken at (for example Montecasino, Fourways, Joburg) and the device (iPhone). */
                 q?: string;
                 namespace?: components["schemas"]["NamespaceName"];
                 contentType?: string;
                 externalRef?: string;
                 /** @description Tag filter `key:value`; repeat for several (AND), at most 5. */
                 tag?: string[];
+                /** @description Only files taken on or after this date (`2024-03-09`, the start of that day in South African time) or time (`2024-03-09T10:00:00Z`). Needs the file's facts (date taken). */
+                takenFrom?: string;
+                /** @description Only files taken on or before this date (the end of that day) or time. */
+                takenTo?: string;
+                /** @description Only files taken at a place with this name, at any level (venue, suburb, city, province, country), aliases included (Joburg finds the City of Johannesburg). */
+                place?: string;
+                /** @description Only files taken with a device whose make or model starts with this (iPhone, samsung). */
+                device?: string;
+                /** @description `created` (default) orders by upload time; `taken` orders by date taken, files without one last. */
+                sort?: "created" | "taken";
                 size?: number;
                 /** @description Opaque `nextCursor` from the previous page. */
                 cursor?: string;

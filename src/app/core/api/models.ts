@@ -50,6 +50,8 @@ export type FilePage = Schemas['FilePage'];
 export type FileCounts = Schemas['FileCounts'];
 export type FileGroup = Schemas['FileGroup'];
 export type FileGroupFilter = Schemas['FileGroupFilter'];
+export type MediaFacts = Schemas['MediaFacts'];
+export type FilePlace = Schemas['FilePlace'];
 export type DuplicateFile = Schemas['DuplicateFile'];
 export type DuplicateMatches = Schemas['DuplicateMatches'];
 /** What a file list shows, from search or from the database list. */

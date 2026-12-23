@@ -1806,7 +1806,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Free text over filename and external reference.
+          description: Free text over filename, external reference, the places a photo or video was taken at (for example Montecasino, Fourways, Joburg) and the device (iPhone).
           schema: { type: string }
         - name: namespace
           in: query
@@ -1830,6 +1830,31 @@ paths:
             type: array
             maxItems: 5
             items: { type: string, pattern: '^[A-Za-z0-9_.-]{1,64}:.*$', examples: ['album:summer-2026'] }
+        - name: takenFrom
+          in: query
+          required: false
+          description: Only files taken on or after this date (`2024-03-09`, the start of that day in South African time) or time (`2024-03-09T10:00:00Z`). Needs the file's facts (date taken).
+          schema: { type: string }
+        - name: takenTo
+          in: query
+          required: false
+          description: Only files taken on or before this date (the end of that day) or time.
+          schema: { type: string }
+        - name: place
+          in: query
+          required: false
+          description: Only files taken at a place with this name, at any level (venue, suburb, city, province, country), aliases included (Joburg finds the City of Johannesburg).
+          schema: { type: string }
+        - name: device
+          in: query
+          required: false
+          description: Only files taken with a device whose make or model starts with this (iPhone, samsung).
+          schema: { type: string }
+        - name: sort
+          in: query
+          required: false
+          description: '`created` (default) orders by upload time; `taken` orders by date taken, files without one last.'
+          schema: { type: string, enum: [created, taken], default: created }
         - name: size
           in: query
           required: false
@@ -3780,6 +3805,16 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         tags: { $ref: '#/components/schemas/Tags' }
+        takenAt: { type: string, format: date-time, description: 'When a photo or video was taken, when known (see takenSource).' }
+        takenApprox: { type: boolean, description: True for dates from the file name or the upload time. }
+        takenSource: { type: string, enum: [file, filename, upload, manual] }
+        deviceMake: { type: string }
+        deviceModel: { type: string }
+        hasPosition: { type: boolean, description: Whether the file has a GPS position (the position is only in the facts endpoint). }
+        placeNames:
+          type: array
+          description: Names of the places the file was taken at, with aliases.
+          items: { type: string }
     SearchResults:
       type: object
       required: [items]

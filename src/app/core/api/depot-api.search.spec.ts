@@ -37,6 +37,29 @@ describe('DepotApi.search retry', () => {
     req.flush(body, { status, statusText: status === 200 ? 'OK' : 'Service Unavailable' });
   };
 
+  it('sends the place, device and date filters', () => {
+    api.search({ q: 'Montecasino', place: 'Joburg', device: 'iphone', takenFrom: '2024-01-01', takenTo: '2024-12-31',
+      sort: 'taken' }).subscribe();
+    const req = http.expectOne((r) => r.url.endsWith('/v1/search'));
+    expect(req.request.params.get('place')).toBe('Joburg');
+    expect(req.request.params.get('device')).toBe('iphone');
+    expect(req.request.params.get('takenFrom')).toBe('2024-01-01');
+    expect(req.request.params.get('takenTo')).toBe('2024-12-31');
+    expect(req.request.params.get('sort')).toBe('taken');
+    req.flush(results);
+  });
+
+  it('reads, sets and clears the date taken of a file', () => {
+    api.facts('o1').subscribe();
+    http.expectOne((r) => r.method === 'GET' && r.url.endsWith('/v1/objects/o1/facts')).flush({ data: { status: 'DONE' }, errors: [], message: 'OK' });
+    api.setTakenAt('o1', '2022-02-14T12:00:00+02:00').subscribe();
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/v1/objects/o1/facts'));
+    expect(put.request.body).toEqual({ takenAt: '2022-02-14T12:00:00+02:00' });
+    put.flush({ data: { status: 'DONE' }, errors: [], message: 'OK' });
+    api.clearTakenAt('o1').subscribe();
+    http.expectOne((r) => r.method === 'DELETE' && r.url.endsWith('/v1/objects/o1/facts/taken')).flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('retries quietly while search is unavailable, then returns the results', async () => {
     let got: unknown;
     let failed: unknown;

@@ -16,7 +16,8 @@ import {
 } from '@ionic/angular';
 import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
-import type { AlbumRef, DepotObject, Namespace, Progress, Share, Version, ViewInfo } from '../../core/api/models';
+import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Share, Version, ViewInfo } from '../../core/api/models';
+import { dayOf, deviceText, noonOf, placesText, takenText } from '../../core/ui/facts';
 import { hasPicture, linkStats } from '../../core/ui/media';
 import { canShareNatively, fileMessage, messageText, shareNatively, type ShareMessage } from '../../core/ui/share-message';
 import { SessionService } from '../../core/tenant/session.service';
@@ -70,6 +71,27 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
             <a [routerLink]="['/app/albums', a.id]">{{ a.name }}</a>@if (a.shared) { <span class="muted"> (shared)</span> }@if (!last) {, }
           }
         </p>
+      }
+      @if (facts(); as f) {
+        <div class="facts">
+          @if (takenLine(); as t) { <p>{{ t }}</p> }
+          @if (placeLine(); as pl) {
+            <p>At {{ pl }}
+              <ion-note class="osm">Place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</ion-note>
+            </p>
+          }
+          @if (deviceLine(); as dv) { <p class="muted">{{ dv }}</p> }
+          @if (session.canWrite() && o.status === 'ACTIVE') {
+            <div class="taken-edit">
+              <ion-input type="date" label="Date taken" labelPlacement="floating" [(ngModel)]="takenDay"
+                [attr.max]="today" />
+              <ion-button size="small" (click)="saveTaken()" [disabled]="busy() || !takenDay">Set date</ion-button>
+              @if (f.takenSource === 'manual') {
+                <ion-button size="small" fill="clear" (click)="useFileDate()" [disabled]="busy()">Use the file's date</ion-button>
+              }
+            </div>
+          }
+        </div>
       }
       @if (o.latest?.sha256; as sha) { <p>SHA-256: <code class="wrap">{{ sha }}</code></p> }
 
@@ -269,6 +291,10 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
     .noview { display: block; margin: 0.75rem 0; }
     .share-row { display: grid; gap: 0.15rem; margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--ion-color-light-shade); }
     .muted { color: var(--ion-color-medium); }
+    .facts p { margin: 0.2rem 0; }
+    .facts .osm { display: block; font-size: 0.75rem; }
+    .taken-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; max-width: 28rem; }
+    .taken-edit ion-input { flex: 1 1 10rem; }
     .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
     .dl { display: grid; gap: 0.25rem; margin: 0.75rem 0; font-size: 0.85rem; }
     .dl-controls { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
@@ -332,6 +358,19 @@ export class ObjectPage implements OnInit, OnDestroy {
   protected shareDays = 7;
   protected readonly fileShares = signal<Share[]>([]);
   protected readonly inAlbums = signal<AlbumRef[]>([]);
+  /** When and where a photo or video was taken (not for other files). */
+  protected readonly facts = signal<MediaFacts | null>(null);
+  protected takenDay = '';
+  protected readonly today = new Date().toISOString().slice(0, 10);
+  protected readonly takenLine = (): string | null => {
+    const f = this.facts();
+    return f ? takenText(f) : null;
+  };
+  protected readonly placeLine = (): string => placesText(this.facts()?.places);
+  protected readonly deviceLine = (): string | null => {
+    const f = this.facts();
+    return f ? deviceText(f) : null;
+  };
   protected readonly stats = (s: Share): string => linkStats(s);
   protected readonly canShare = canShareNatively();
 
@@ -358,6 +397,7 @@ export class ObjectPage implements OnInit, OnDestroy {
         });
         this.watchProgress(o);
         this.loadView(o);
+        this.loadFacts();
         this.api.albumMembership([this.id]).subscribe({
           next: (m) => this.inAlbums.set(m[0]?.albums ?? []),
           error: () => undefined,
@@ -371,6 +411,27 @@ export class ObjectPage implements OnInit, OnDestroy {
         this.loading.set(false);
       },
     });
+  }
+
+  private loadFacts(): void {
+    this.api.facts(this.id).subscribe({
+      next: (f) => {
+        this.facts.set(f);
+        this.takenDay = f.takenAt ? dayOf(f.takenAt) : '';
+      },
+      error: () => this.facts.set(null),
+    });
+  }
+
+  protected saveTaken(): void {
+    if (!this.takenDay) {
+      return;
+    }
+    this.run(() => this.api.setTakenAt(this.id, noonOf(this.takenDay)), () => this.done('Date saved.'));
+  }
+
+  protected useFileDate(): void {
+    this.run(() => this.api.clearTakenAt(this.id), () => this.done('Reading the date from the file again.'));
   }
 
   protected shareUrl(token: string): string {
