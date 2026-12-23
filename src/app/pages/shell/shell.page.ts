@@ -35,6 +35,7 @@ import { forgetThumbnails } from '../../core/ui/thumbnail-loader';
             <a routerLink="/app/dashboard" routerLinkActive="active">Dashboard</a>
             <a routerLink="/app/files" routerLinkActive="active">Files</a>
             <a routerLink="/app/albums" routerLinkActive="active">Albums</a>
+            <a routerLink="/app/people" routerLinkActive="active">People</a>
             <a routerLink="/app/namespaces" routerLinkActive="active">Folders</a>
             <a routerLink="/app/plan" routerLinkActive="active">Plan</a>
             <a routerLink="/app/keys" routerLinkActive="active">Developers</a>

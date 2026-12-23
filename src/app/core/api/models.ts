@@ -52,6 +52,11 @@ export type FileGroup = Schemas['FileGroup'];
 export type FileGroupFilter = Schemas['FileGroupFilter'];
 export type MediaFacts = Schemas['MediaFacts'];
 export type FilePlace = Schemas['FilePlace'];
+export type SearchFilter = Schemas['SearchFilter'];
+export type Person = Schemas['Person'];
+export type PersonBody = Schemas['PersonBody'];
+export type AgePhrase = Schemas['AgePhrase'];
+export type AgePhrases = Schemas['AgePhrases'];
 export type DuplicateFile = Schemas['DuplicateFile'];
 export type DuplicateMatches = Schemas['DuplicateMatches'];
 /** What a file list shows, from search or from the database list. */

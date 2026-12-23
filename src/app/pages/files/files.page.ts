@@ -14,7 +14,9 @@ import { DepotApi } from '../../core/api/depot-api.service';
 import type { Observable } from 'rxjs';
 import type {
   Album, AlbumRef, FileCounts, FileGroupFilter, FileSort, ListedFile, Namespace, ObjectResult,
+  SearchFilter,
 } from '../../core/api/models';
+import { chipText } from '../people/people';
 import { DuplicateGuard } from '../../core/upload/duplicate-guard.service';
 import { AlbumDialogs } from '../../core/ui/album-dialogs.service';
 import { kindOf } from '../../core/ui/media';
@@ -75,9 +77,20 @@ interface UploadJob {
           }
         </ion-select>
       }
-      <ion-searchbar placeholder="Search your files" [debounce]="400"
-        (ionInput)="setQuery($event.detail.value ?? '')" />
+      <ion-searchbar placeholder="Search: a file name, Montecasino, when Vhuhulu was a little baby" [debounce]="400"
+        [value]="initialQuery" (ionInput)="setQuery($event.detail.value ?? '')" />
     </div>
+    @if (searching() && (understood().length > 0 || notes().length > 0)) {
+      <div class="understood" aria-live="polite">
+        @for (f of understood(); track f.type + f.value) {
+          <span class="chip">{{ chip(f) }}</span>
+        }
+        @if (understood().length > 0) {
+          <ion-button size="small" fill="clear" (click)="searchLiterally()">Search the words instead</ion-button>
+        }
+        @for (n of notes(); track n) { <p class="note">{{ n }}</p> }
+      </div>
+    }
 
     @if (!searching()) {
       <div class="groups" role="tablist" aria-label="File types">
@@ -226,6 +239,9 @@ interface UploadJob {
     }
   `,
   styles: [`
+    .understood { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.3rem 0 0.6rem; }
+    .understood .chip { background: var(--ion-color-light-shade); border-radius: 999px; padding: 0.15rem 0.6rem; font-size: 0.85rem; }
+    .understood .note { flex-basis: 100%; margin: 0.15rem 0; font-size: 0.85rem; color: var(--ion-color-medium); }
     .toolbar { display: grid; grid-template-columns: minmax(10rem, 16rem) 1fr; gap: 0.75rem; align-items: center; }
     .upload { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.5rem 0; }
     .job { display: grid; gap: 0.25rem; margin: 0.5rem 0; }
@@ -279,6 +295,13 @@ export class FilesPage implements OnInit {
   protected readonly namespaces = signal<Namespace[]>([]);
   protected readonly namespace = signal('');
   protected readonly hits = signal<ListedFile[]>([]);
+  /** What the search words were understood as (person, age, place, date, type), and what could not be applied. */
+  protected readonly understood = signal<SearchFilter[]>([]);
+  protected readonly notes = signal<string[]>([]);
+  protected readonly chip = chipText;
+  /** The search from the link (`?q=`), for example "Show files" on the People page. */
+  protected initialQuery = '';
+  private literal = false;
   /** Type tab: all, pictures, videos, documents, other. */
   protected readonly group = signal<FileGroupFilter>('all');
   /** List order; search results keep their own (best match first). */
@@ -332,6 +355,12 @@ export class FilesPage implements OnInit {
 
   ngOnInit(): void {
     this.api.namespaces().subscribe({ next: (n) => this.namespaces.set(n), error: () => undefined });
+    const q = this.route.snapshot.queryParamMap.get('q');
+    if (q) {
+      this.initialQuery = q;
+      this.query = q;
+      this.searching.set(true);
+    }
     const addTo = this.route.snapshot.queryParamMap.get('addTo');
     if (addTo) {
       this.selecting.set(true);
@@ -545,9 +574,15 @@ export class FilesPage implements OnInit {
     this.load(true);
   }
 
+  protected searchLiterally(): void {
+    this.literal = true;
+    this.load(true);
+  }
+
   protected setQuery(value: string): void {
     if (value !== this.query) {
       this.query = value;
+      this.literal = false;
       this.searching.set(value.trim() !== '');
       this.load(true);
     }
@@ -596,8 +631,8 @@ export class FilesPage implements OnInit {
     if (reset && !this.searching()) {
       this.loadCounts();
     }
-    const page: Observable<{ items: ListedFile[]; nextCursor?: string | null }> = this.searching()
-      ? this.api.search({ q: this.query, namespace, size: 25, cursor })
+    const page: Observable<{ items: ListedFile[]; nextCursor?: string | null; filters?: SearchFilter[]; notes?: string[] }> = this.searching()
+      ? this.api.search({ q: this.query, namespace, size: 25, cursor, literal: this.literal || undefined })
       : this.api.files({ namespace, group: this.group(), size: 50, cursor, sort: this.sort() });
     page.subscribe({
       next: (r) => {
@@ -605,6 +640,8 @@ export class FilesPage implements OnInit {
         const items = r.items.filter((h) => !hidden.has(h.objectId));
         this.hits.set(reset ? items : [...this.hits(), ...items]);
         this.nextCursor.set(r.nextCursor ?? null);
+        this.understood.set(r.filters ?? []);
+        this.notes.set(r.notes ?? []);
         this.loading.set(false);
         this.loadMembership(items.map((h) => h.objectId));
         this.openPending();

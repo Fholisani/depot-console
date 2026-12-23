@@ -1962,6 +1962,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People
+         * @description The tenant's people, for searches such as "when Vhuhulu was a little baby". No face recognition.
+         */
+        get: operations["listPeople"];
+        put?: never;
+        /** Add a person */
+        post: operations["createPerson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/age-phrases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Age phrases
+         * @description The owner's age phrases and the list in effect (newborn, little baby, toddler and the rest).
+         */
+        get: operations["getAgePhrases"];
+        /**
+         * Replace the owner's age phrases
+         * @description A phrase with the same wording as a default replaces it; others are added. At most 50.
+         */
+        put: operations["replaceAgePhrases"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A person */
+        get: operations["getPerson"];
+        /**
+         * Change a person
+         * @description Fields left out stay as they are.
+         */
+        put: operations["updatePerson"];
+        post?: never;
+        /**
+         * Remove a person
+         * @description The person's albums and files stay.
+         */
+        delete: operations["deletePerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2561,6 +2633,68 @@ export interface components {
             items: components["schemas"]["SearchHit"][];
             /** @description Pass as `cursor` for the next page; null on the last page. */
             nextCursor?: string | null;
+            /** @description What the words were understood as; empty when nothing was (or with `literal=true`). */
+            filters?: components["schemas"]["SearchFilter"][];
+            /** @description What could not be applied and why, for example a person without a birth date. */
+            notes?: string[];
+        };
+        SearchFilter: {
+            /** @enum {string} */
+            type: "person" | "age" | "place" | "date" | "type";
+            /**
+             * @example Vhuhulu
+             * @example little baby (Feb 2022 to Feb 2023)
+             * @example Montecasino
+             */
+            label: string;
+            /** @description The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, or the type. */
+            value: string;
+        };
+        Person: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: date
+             * @description The first of the month when only the month is known (see birthPrecision).
+             */
+            birthDate?: string | null;
+            /** @enum {string} */
+            birthPrecision: "day" | "month";
+            albumIds: string[];
+            /**
+             * Format: int64
+             * @description Files in the linked albums.
+             */
+            fileCount: number;
+        };
+        PersonBody: {
+            name?: string;
+            /** @description 2022-02-14, or 2022-02 when only the month is known; "" removes it. */
+            birthDate?: string;
+            /** @description Replaces the linked albums. */
+            albumIds?: string[];
+        };
+        AgePhrase: {
+            /** @example little baby */
+            phrase: string;
+            fromMonths: number;
+            /** @description Exclusive. */
+            toMonths: number;
+        };
+        AgePhrases: {
+            own: components["schemas"]["AgePhrase"][];
+            /** @description The defaults with the owner's phrases applied. */
+            effective: components["schemas"]["AgePhrase"][];
+        };
+        PersonResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["Person"];
+        };
+        PersonListResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["Person"][];
+        };
+        AgePhrasesResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["AgePhrases"];
         };
         /** @enum {string} */
         FileGroup: "pictures" | "videos" | "documents" | "other";
@@ -5924,6 +6058,12 @@ export interface operations {
                 device?: string;
                 /** @description `created` (default) orders by upload time; `taken` orders by date taken, files without one last. */
                 sort?: "created" | "taken";
+                /**
+                 * @description `true` searches the words as they are. By default the words are understood first: a person's name
+                 *     ("Vhuhulu"), an age ("a little baby", "when she was 3"), a place ("in Montecasino"), a month or year
+                 *     ("December 2024", "2020") and a type ("videos") become filters, returned in `filters`.
+                 */
+                literal?: boolean;
                 size?: number;
                 /** @description Opaque `nextCursor` from the previous page. */
                 cursor?: string;
@@ -7132,6 +7272,181 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonBody"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAgePhrases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phrases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgePhrasesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replaceAgePhrases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phrases?: components["schemas"]["AgePhrase"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Phrases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgePhrasesResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The person. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonBody"];
+            };
+        };
+        responses: {
+            /** @description Changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponse"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deletePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

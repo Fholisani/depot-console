@@ -78,6 +78,8 @@ security:
   - apiKey: []
 
 tags:
+  - name: People
+    description: People and their ages, for searches in the owner's own words. No face recognition.
   - name: Signup
     description: Public self-service sign-up and verification email.
   - name: Tenant
@@ -1855,6 +1857,14 @@ paths:
           required: false
           description: '`created` (default) orders by upload time; `taken` orders by date taken, files without one last.'
           schema: { type: string, enum: [created, taken], default: created }
+        - name: literal
+          in: query
+          required: false
+          description: |
+            `true` searches the words as they are. By default the words are understood first: a person's name
+            ("Vhuhulu"), an age ("a little baby", "when she was 3"), a place ("in Montecasino"), a month or year
+            ("December 2024", "2020") and a type ("videos") become filters, returned in `filters`.
+          schema: { type: boolean, default: false }
         - name: size
           in: query
           required: false
@@ -2837,7 +2847,112 @@ paths:
                     properties:
                       queued: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }  # ------------------------------------------------------------------ people (media search)
+  /v1/people:
+    get:
+      tags: [People]
+      operationId: listPeople
+      summary: People
+      description: The tenant's people, for searches such as "when Vhuhulu was a little baby". No face recognition.
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: People, by name.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PersonListResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [People]
+      operationId: createPerson
+      summary: Add a person
+      security: [{ bearer: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PersonBody' } } }
+      responses:
+        '201':
+          description: Added.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PersonResponse' } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/people/age-phrases:
+    get:
+      tags: [People]
+      operationId: getAgePhrases
+      summary: Age phrases
+      description: The owner's age phrases and the list in effect (newborn, little baby, toddler and the rest).
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: Phrases.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AgePhrasesResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [People]
+      operationId: replaceAgePhrases
+      summary: Replace the owner's age phrases
+      description: A phrase with the same wording as a default replaces it; others are added. At most 50.
+      security: [{ bearer: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phrases: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/AgePhrase' } }
+      responses:
+        '200':
+          description: Phrases.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AgePhrasesResponse' } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/people/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [People]
+      operationId: getPerson
+      summary: A person
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: The person.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PersonResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [People]
+      operationId: updatePerson
+      summary: Change a person
+      description: Fields left out stay as they are.
+      security: [{ bearer: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PersonBody' } } }
+      responses:
+        '200':
+          description: Changed.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PersonResponse' } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [People]
+      operationId: deletePerson
+      summary: Remove a person
+      description: The person's albums and files stay.
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
 # =====================================================================================================
 components:
@@ -3823,6 +3938,59 @@ components:
         nextCursor:
           type: [string, 'null']
           description: Pass as `cursor` for the next page; null on the last page.
+        filters:
+          type: array
+          description: What the words were understood as; empty when nothing was (or with `literal=true`).
+          items: { $ref: '#/components/schemas/SearchFilter' }
+        notes:
+          type: array
+          description: What could not be applied and why, for example a person without a birth date.
+          items: { type: string }
+    SearchFilter:
+      type: object
+      required: [type, label, value]
+      properties:
+        type: { type: string, enum: [person, age, place, date, type] }
+        label: { type: string, examples: ['Vhuhulu', 'little baby (Feb 2022 to Feb 2023)', 'Montecasino'] }
+        value: { type: string, description: 'The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, or the type.' }
+    Person:
+      type: object
+      required: [id, name, birthPrecision, albumIds, fileCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        birthDate:
+          type: [string, 'null']
+          format: date
+          description: The first of the month when only the month is known (see birthPrecision).
+        birthPrecision: { type: string, enum: [day, month] }
+        albumIds: { type: array, items: { type: string, format: uuid } }
+        fileCount: { type: integer, format: int64, description: Files in the linked albums. }
+    PersonBody:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        birthDate: { type: string, description: '2022-02-14, or 2022-02 when only the month is known; "" removes it.' }
+        albumIds: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: Replaces the linked albums. }
+    AgePhrase:
+      type: object
+      required: [phrase, fromMonths, toMonths]
+      properties:
+        phrase: { type: string, minLength: 1, maxLength: 40, examples: [little baby] }
+        fromMonths: { type: integer, minimum: 0 }
+        toMonths: { type: integer, maximum: 1500, description: Exclusive. }
+    AgePhrases:
+      type: object
+      required: [own, effective]
+      properties:
+        own: { type: array, items: { $ref: '#/components/schemas/AgePhrase' } }
+        effective: { type: array, description: The defaults with the owner's phrases applied., items: { $ref: '#/components/schemas/AgePhrase' } }
+    PersonResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/Person' } } }]
+    PersonListResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { type: array, items: { $ref: '#/components/schemas/Person' } } } }]
+    AgePhrasesResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/AgePhrases' } } }]
     FileGroup:
       type: string
       enum: [pictures, videos, documents, other]

@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, retry, throwError, timer } from 'rxjs'
 import { APP_CONFIG } from '../config/app-config';
 import { ApiError } from './api-error';
 import type {
-  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, FirstLogin, LifecyclePreview, MediaFacts, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
+  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, AgePhrase, AgePhrases, FirstLogin, LifecyclePreview, MediaFacts, Person, PersonBody, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
 } from './models';
 
 /** What a shared album item's URL points at: the 480 px tile, the 1600 px preview, or the file. */
@@ -25,6 +25,8 @@ export interface SearchQuery {
   place?: string;
   device?: string;
   sort?: 'created' | 'taken';
+  /** Search the words as they are, without turning names, ages and places into filters. */
+  literal?: boolean;
 }
 
 /**
@@ -234,6 +236,26 @@ export class DepotApi {
 
   restoreVersion(id: string, versionId: string): Observable<RestoreResult> {
     return this.send<RestoreResult>('POST', `/v1/objects/${id}/versions/${versionId}/restore`);
+  }
+
+  // ------------------------------------------------------------------ people
+  people(): Observable<Person[]> {
+    return this.get<Person[]>('/v1/people');
+  }
+  createPerson(body: PersonBody): Observable<Person> {
+    return this.send<Person>('POST', '/v1/people', body);
+  }
+  updatePerson(id: string, body: PersonBody): Observable<Person> {
+    return this.send<Person>('PUT', `/v1/people/${id}`, body);
+  }
+  deletePerson(id: string): Observable<void> {
+    return this.send<void>('DELETE', `/v1/people/${id}`);
+  }
+  agePhrases(): Observable<AgePhrases> {
+    return this.get<AgePhrases>('/v1/people/age-phrases');
+  }
+  replaceAgePhrases(phrases: AgePhrase[]): Observable<AgePhrases> {
+    return this.send<AgePhrases>('PUT', '/v1/people/age-phrases', { phrases });
   }
 
   /** When and where a photo or video was taken; 404 for other files and files not read yet. */
