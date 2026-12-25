@@ -21,7 +21,8 @@ interface Chart {
 
 /**
  * One ride: summary, route outline, speed, heart rate and elevation charts, and laps. The route is drawn
- * from the ride's own points (no map tiles are loaded), so the position never leaves Depot.
+ * from the ride's own points (no map tiles are loaded), so the position never leaves Depot. Clips placed on
+ * the ride from their telemetry overlay are listed with the moment they were filmed.
  */
 @Component({
   selector: 'app-ride',
@@ -72,6 +73,19 @@ interface Chart {
           </tbody>
         </table>
       }
+      @if (d.clips.length > 0) {
+        <h2>Clips filmed on this ride</h2>
+        <ul class="clips">
+          @for (c of d.clips; track c.objectId) {
+            <li>
+              <a [routerLink]="['/app/files', c.objectId]">{{ c.filename }}</a>
+              <span class="muted small"> · {{ c.startOnRide | date: 'HH:mm:ss' }}
+                @if (c.durationMs) { · {{ duration(c.durationMs / 1000) }} }
+                · {{ c.method === 'manual' ? 'placed by you' : 'matched from its overlay' }}</span>
+            </li>
+          }
+        </ul>
+      }
       @if (session.canWrite()) {
         <div class="actions">
           <ion-button fill="outline" [routerLink]="['/app/files', d.ride.objectId]">The FIT file</ion-button>
@@ -95,6 +109,8 @@ interface Chart {
     .chart-head { display: flex; justify-content: space-between; align-items: baseline; }
     .laps { border-collapse: collapse; width: 100%; max-width: 40rem; font-size: 0.9rem; }
     .laps th, .laps td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--ion-color-light-shade); }
+    .clips { padding-left: 1.1rem; }
+    .clips li { margin: 0.25rem 0; }
     .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
   `],
 })

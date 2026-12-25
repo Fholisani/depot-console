@@ -17,6 +17,8 @@ export function takenText(f: Pick<MediaFacts, 'takenAt' | 'takenSource' | 'taken
       return `Uploaded ${day}: the file has no date`;
     case 'manual':
       return `Taken ${day}, set by you`;
+    case 'ride':
+      return `Filmed ${day} at ${time}, from the ride it was filmed on`;
     default:
       return `Taken ${day}`;
   }

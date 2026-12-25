@@ -866,6 +866,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/objects/{id}/overlay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a video's telemetry overlay shows, and the ride it was filmed on
+         * @description The worker reads the dashboard overlay of ride videos (distance, heart rate, speed) about once a
+         *     second, at most 60 frames, and places the clip on one of the owner's rides when at least three
+         *     readings agree with the ride's samples. A value is reported only when it is read next to its label
+         *     or unit and agrees with the clip's other frames. 404 until the video has been looked at, and for
+         *     files that are not videos.
+         */
+        get: operations["getVideoOverlay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/objects/{id}/ride-match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Place a clip on a ride by hand, or shift it
+         * @description The clip's first frame is at startOnRide (within an hour of the ride). A match set here is never
+         *     replaced by the automatic one. The clip takes the ride's date and, when it has no GPS of its own,
+         *     the ride's position at that moment.
+         */
+        put: operations["setRideMatch"];
+        post?: never;
+        /**
+         * Take a clip off its ride
+         * @description The clip goes back to the date and position in its file and is not matched again automatically.
+         */
+        delete: operations["removeRideMatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/objects/{id}/thumbnail": {
         parameters: {
             query?: never;
@@ -2715,7 +2765,7 @@ export interface components {
             /** @description True for dates from the file name or the upload time. */
             takenApprox?: boolean;
             /** @enum {string} */
-            takenSource?: "file" | "filename" | "upload" | "manual";
+            takenSource?: "file" | "filename" | "upload" | "manual" | "ride";
             deviceMake?: string;
             deviceModel?: string;
             /** @description Whether the file has a GPS position (the position is only in the facts endpoint). */
@@ -2834,6 +2884,55 @@ export interface components {
             laps: components["schemas"]["RideLap"][];
             /** @description The route simplified to at most 500 points, each [lat, lon]. Owner only. */
             route: number[][];
+            /** @description The videos placed on this ride, in ride order. */
+            clips: components["schemas"]["RideClip"][];
+        };
+        RideClip: {
+            /** Format: uuid */
+            objectId: string;
+            filename: string;
+            /**
+             * Format: date-time
+             * @description When the clip's first frame was filmed.
+             */
+            startOnRide: string;
+            /** Format: int64 */
+            durationMs?: number | null;
+            confidence: number;
+            /** @enum {string} */
+            method: "auto" | "manual";
+        };
+        RideMatch: {
+            /** Format: uuid */
+            rideId: string;
+            /** Format: date-time */
+            rideStartedAt: string;
+            /** Format: date-time */
+            startOnRide: string;
+            confidence: number;
+            /** @description Overlay readings that agree with the ride at this start (0 when set by hand). */
+            agreeing: number;
+            /** @enum {string} */
+            method: "auto" | "manual";
+        };
+        OverlayReading: {
+            /** @description Milliseconds into the clip. */
+            tMs: number;
+            distanceKm?: number | null;
+            heartRate?: number | null;
+            speedKmh?: number | null;
+            confidence: number;
+        };
+        VideoOverlay: {
+            /**
+             * @description DONE when readings were found; NONE when the video has no overlay.
+             * @enum {string}
+             */
+            status: "REQUESTED" | "PROCESSING" | "DONE" | "NONE" | "FAILED";
+            /** @description Frames read. */
+            frames?: number | null;
+            readings: components["schemas"]["OverlayReading"][];
+            match?: components["schemas"]["RideMatch"] | null;
         };
         /** @description Samples as columns, one every `every` seconds (at most 5000 points). Null where the file has no value. */
         RideSamples: {
@@ -2982,10 +3081,11 @@ export interface components {
             /** Format: date-time */
             takenAt?: string | null;
             /**
-             * @description Where takenAt came from. A manual date wins over every date read from the file.
+             * @description Where takenAt came from. A manual date wins over every date read from the file. ride: the clip was
+             *     placed on a ride from its telemetry overlay, so the date is the ride's (to the second).
              * @enum {string|null}
              */
-            takenSource?: "file" | "filename" | "upload" | "manual" | null;
+            takenSource?: "file" | "filename" | "upload" | "manual" | "ride" | null;
             /** @description True for dates from the file name or the upload time. */
             takenApprox: boolean;
             /** Format: double */
@@ -5604,6 +5704,103 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed; the facts are read again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getVideoOverlay: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The readings and the match. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoOverlay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setRideMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    rideId: string;
+                    /** Format: date-time */
+                    startOnRide: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The match. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideMatch"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeRideMatch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
             204: {
                 headers: {
                     [name: string]: unknown;

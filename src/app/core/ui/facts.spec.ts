@@ -14,6 +14,8 @@ describe('facts helpers', () => {
       .toBe('Uploaded 28 Nov 2026: the file has no date');
     expect(takenText({ takenAt: '2022-02-14T08:30:00Z', takenSource: 'manual', takenApprox: false }))
       .toBe('Taken 14 Feb 2022, set by you');
+    expect(takenText({ takenAt: '2026-11-22T05:09:24Z', takenSource: 'ride', takenApprox: false }))
+      .toBe('Filmed 22 Nov 2026 at 07:09, from the ride it was filmed on');
     expect(takenText({ takenAt: null, takenSource: null, takenApprox: false })).toBeNull();
   });
 

@@ -16,9 +16,9 @@ import {
 } from '@ionic/angular';
 import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
-import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Share, Version, ViewInfo } from '../../core/api/models';
+import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
 import { dayOf, deviceText, noonOf, placesText, takenText } from '../../core/ui/facts';
-import { hasPicture, linkStats } from '../../core/ui/media';
+import { hasPicture, kindOf, linkStats } from '../../core/ui/media';
 import { canShareNatively, fileMessage, messageText, shareNatively, type ShareMessage } from '../../core/ui/share-message';
 import { SessionService } from '../../core/tenant/session.service';
 import { describeError, formatBytes } from '../../core/ui/format';
@@ -81,6 +81,15 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
             </p>
           }
           @if (deviceLine(); as dv) { <p class="muted">{{ dv }}</p> }
+          @if (overlay()?.match; as m) {
+            <p>On the <a [routerLink]="['/app/rides', m.rideId]">ride of {{ m.rideStartedAt | date: 'd MMM y, HH:mm' }}</a>
+              from {{ m.startOnRide | date: 'HH:mm:ss' }}
+              <span class="muted">· {{ m.method === 'manual' ? 'placed by you' : m.agreeing + ' overlay readings agree' }}</span>
+              @if (session.canWrite() && o.status === 'ACTIVE') {
+                <ion-button size="small" fill="clear" (click)="removeRideMatch()" [disabled]="busy()">Take off the ride</ion-button>
+              }
+            </p>
+          }
           @if (session.canWrite() && o.status === 'ACTIVE') {
             <div class="taken-edit">
               <ion-input type="date" label="Date taken" labelPlacement="floating" [(ngModel)]="takenDay"
@@ -360,6 +369,8 @@ export class ObjectPage implements OnInit, OnDestroy {
   protected readonly inAlbums = signal<AlbumRef[]>([]);
   /** When and where a photo or video was taken (not for other files). */
   protected readonly facts = signal<MediaFacts | null>(null);
+  /** A video's telemetry overlay and the ride it was placed on (videos only). */
+  protected readonly overlay = signal<VideoOverlay | null>(null);
   protected takenDay = '';
   protected readonly today = new Date().toISOString().slice(0, 10);
   protected readonly takenLine = (): string | null => {
@@ -398,6 +409,7 @@ export class ObjectPage implements OnInit, OnDestroy {
         this.watchProgress(o);
         this.loadView(o);
         this.loadFacts();
+        this.loadOverlay(o);
         this.api.albumMembership([this.id]).subscribe({
           next: (m) => this.inAlbums.set(m[0]?.albums ?? []),
           error: () => undefined,
@@ -430,6 +442,24 @@ export class ObjectPage implements OnInit, OnDestroy {
     this.run(() => this.api.setTakenAt(this.id, noonOf(this.takenDay)), () => this.done('Date saved.'));
   }
 
+  private loadOverlay(o: DepotObject): void {
+    const latest = o.latest;
+    if (!latest || kindOf(latest.filename, latest.contentType) !== 'video') {
+      this.overlay.set(null);
+      return;
+    }
+    this.api.overlay(this.id).subscribe({ next: (v) => this.overlay.set(v), error: () => this.overlay.set(null) });
+  }
+  protected async removeRideMatch(): Promise<void> {
+    const ok = await this.confirm.ask({
+      header: 'Take this clip off the ride?',
+      message: 'It goes back to the date and place in its file and is not matched again.',
+      confirmText: 'Take off',
+    });
+    if (ok) {
+      this.run(() => this.api.removeRideMatch(this.id), () => this.done('Taken off the ride.'));
+    }
+  }
   protected useFileDate(): void {
     this.run(() => this.api.clearTakenAt(this.id), () => this.done('Reading the date from the file again.'));
   }
