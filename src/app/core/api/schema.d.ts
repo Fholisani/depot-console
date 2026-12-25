@@ -1962,6 +1962,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rides
+         * @description Rides read from uploaded FIT files (and files that could not be read), newest first.
+         */
+        get: operations["listRides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The owner's ride statistics */
+        get: operations["getRideStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** A ride with its laps and route */
+        get: operations["getRide"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a ride
+         * @description Removes the ride and its samples. The FIT file stays and is not imported again (see reimport).
+         */
+        delete: operations["deleteRide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/{id}/samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ride's samples, for charts */
+        get: operations["getRideSamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rides/{id}/reimport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a removed or failed ride's file again */
+        post: operations["reimportRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people": {
         parameters: {
             query?: never;
@@ -2686,6 +2780,98 @@ export interface components {
             own: components["schemas"]["AgePhrase"][];
             /** @description The defaults with the owner's phrases applied. */
             effective: components["schemas"]["AgePhrase"][];
+        };
+        /** @description Speeds in m/s, distances in metres, times in seconds. */
+        Ride: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The FIT file.
+             */
+            objectId: string;
+            filename: string;
+            /** @enum {string} */
+            status: "DONE" | "FAILED";
+            /** @description Why a FAILED file could not be read. */
+            error?: string | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+            distanceM?: number | null;
+            elapsedS?: number | null;
+            movingS?: number | null;
+            ascentM?: number | null;
+            descentM?: number | null;
+            avgSpeed?: number | null;
+            maxSpeed?: number | null;
+            avgHr?: number | null;
+            maxHr?: number | null;
+            sport?: string | null;
+            /** @example Magene (product 355) */
+            device?: string | null;
+            lapCount?: number | null;
+            sampleCount?: number | null;
+            /** @description True when the file had no gradient and it was computed from altitude and distance. */
+            gradeDerived: boolean;
+        };
+        RideLap: {
+            n: number;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            endedAt?: string | null;
+            distanceM?: number | null;
+            elapsedS?: number | null;
+            avgSpeed?: number | null;
+            maxSpeed?: number | null;
+            avgHr?: number | null;
+            maxHr?: number | null;
+        };
+        RideDetail: {
+            ride: components["schemas"]["Ride"];
+            laps: components["schemas"]["RideLap"][];
+            /** @description The route simplified to at most 500 points, each [lat, lon]. Owner only. */
+            route: number[][];
+        };
+        /** @description Samples as columns, one every `every` seconds (at most 5000 points). Null where the file has no value. */
+        RideSamples: {
+            every: number;
+            t: string[];
+            distanceM: (number | null)[];
+            speed: (number | null)[];
+            heartRate: (number | null)[];
+            altitudeM: (number | null)[];
+            gradePct: (number | null)[];
+            cadence: (number | null)[];
+            power: (number | null)[];
+            /** @description [lat, lon] per sample, only with positions=true. */
+            positions?: (number[] | null)[] | null;
+        };
+        /** @description The owner's own speeds over all rides, so "fast" can mean fast for this owner. */
+        RideStats: {
+            rides: number;
+            /** @description m/s; 20 % of moving time is faster. */
+            speedP80?: number | null;
+            /** @description m/s; 5 % of moving time is faster. */
+            speedP95?: number | null;
+            maxSpeed?: number | null;
+            maxHr?: number | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        RideListResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["Ride"][];
+        };
+        RideDetailResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["RideDetail"];
+        };
+        RideSamplesResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["RideSamples"];
+        };
+        RideStatsResponse: components["schemas"]["Envelope"] & {
+            data?: components["schemas"]["RideStats"];
         };
         PersonResponse: components["schemas"]["Envelope"] & {
             data?: components["schemas"]["Person"];
@@ -7272,6 +7458,153 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getRideStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Statistics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideStatsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ride. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideDetailResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRideSamples: {
+        parameters: {
+            query?: {
+                /** @description One sample every this many seconds (default 5); coarser when the ride would give more than 5000 points. */
+                every?: number;
+                positions?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Samples. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RideSamplesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reimportRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What happened. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope"] & {
+                        data?: {
+                            /** @enum {string} */
+                            outcome: "IMPORTED" | "FAILED" | "SKIPPED";
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listPeople: {

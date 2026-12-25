@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, retry, throwError, timer } from 'rxjs'
 import { APP_CONFIG } from '../config/app-config';
 import { ApiError } from './api-error';
 import type {
-  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, AgePhrase, AgePhrases, FirstLogin, LifecyclePreview, MediaFacts, Person, PersonBody, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
+  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, AgePhrase, AgePhrases, FirstLogin, Ride, RideDetail, RideSamples, RideStats, LifecyclePreview, MediaFacts, Person, PersonBody, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
 } from './models';
 
 /** What a shared album item's URL points at: the 480 px tile, the 1600 px preview, or the file. */
@@ -236,6 +236,26 @@ export class DepotApi {
 
   restoreVersion(id: string, versionId: string): Observable<RestoreResult> {
     return this.send<RestoreResult>('POST', `/v1/objects/${id}/versions/${versionId}/restore`);
+  }
+
+  // ------------------------------------------------------------------ rides
+  rides(): Observable<Ride[]> {
+    return this.get<Ride[]>('/v1/rides');
+  }
+  ride(id: string): Observable<RideDetail> {
+    return this.get<RideDetail>(`/v1/rides/${id}`);
+  }
+  rideSamples(id: string, every = 10): Observable<RideSamples> {
+    return this.get<RideSamples>(`/v1/rides/${id}/samples`, new HttpParams().set('every', every));
+  }
+  rideStats(): Observable<RideStats> {
+    return this.get<RideStats>('/v1/rides/stats');
+  }
+  deleteRide(id: string): Observable<void> {
+    return this.send<void>('DELETE', `/v1/rides/${id}`);
+  }
+  reimportRide(id: string): Observable<{ outcome: string }> {
+    return this.send<{ outcome: string }>('POST', `/v1/rides/${id}/reimport`);
   }
 
   // ------------------------------------------------------------------ people

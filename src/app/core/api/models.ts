@@ -57,6 +57,11 @@ export type Person = Schemas['Person'];
 export type PersonBody = Schemas['PersonBody'];
 export type AgePhrase = Schemas['AgePhrase'];
 export type AgePhrases = Schemas['AgePhrases'];
+export type Ride = Schemas['Ride'];
+export type RideLap = Schemas['RideLap'];
+export type RideDetail = Schemas['RideDetail'];
+export type RideSamples = Schemas['RideSamples'];
+export type RideStats = Schemas['RideStats'];
 export type DuplicateFile = Schemas['DuplicateFile'];
 export type DuplicateMatches = Schemas['DuplicateMatches'];
 /** What a file list shows, from search or from the database list. */

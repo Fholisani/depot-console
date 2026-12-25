@@ -43,6 +43,14 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/albums/albums.page').then((m) => m.AlbumsPage),
       },
       {
+        path: 'rides',
+        loadComponent: () => import('./pages/rides/rides.page').then((m) => m.RidesPage),
+      },
+      {
+        path: 'rides/:id',
+        loadComponent: () => import('./pages/rides/ride.page').then((m) => m.RidePage),
+      },
+      {
         path: 'people',
         loadComponent: () => import('./pages/people/people.page').then((m) => m.PeoplePage),
       },

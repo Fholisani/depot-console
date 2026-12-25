@@ -78,6 +78,8 @@ security:
   - apiKey: []
 
 tags:
+  - name: Rides
+    description: Rides read from uploaded FIT files (bike computers), with samples, laps and a route. Private to the tenant.
   - name: People
     description: People and their ages, for searches in the owner's own words. No face recognition.
   - name: Signup
@@ -2847,7 +2849,114 @@ paths:
                     properties:
                       queued: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }  # ------------------------------------------------------------------ people (media search)
+        '403': { $ref: '#/components/responses/Forbidden' }  # ------------------------------------------------------------------ rides (media search)
+  /v1/rides:
+    get:
+      tags: [Rides]
+      operationId: listRides
+      summary: Rides
+      description: Rides read from uploaded FIT files (and files that could not be read), newest first.
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: Rides.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RideListResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/rides/stats:
+    get:
+      tags: [Rides]
+      operationId: getRideStats
+      summary: The owner's ride statistics
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: Statistics.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RideStatsResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/rides/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [Rides]
+      operationId: getRide
+      summary: A ride with its laps and route
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '200':
+          description: The ride.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RideDetailResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Rides]
+      operationId: deleteRide
+      summary: Remove a ride
+      description: Removes the ride and its samples. The FIT file stays and is not imported again (see reimport).
+      security: [{ bearer: [] }, { apiKey: [] }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/rides/{id}/samples:
+    get:
+      tags: [Rides]
+      operationId: getRideSamples
+      summary: A ride's samples, for charts
+      security: [{ bearer: [] }, { apiKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: every
+          in: query
+          required: false
+          description: One sample every this many seconds (default 5); coarser when the ride would give more than 5000 points.
+          schema: { type: integer, minimum: 1, default: 5 }
+        - name: positions
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Samples.
+          content: { application/json: { schema: { $ref: '#/components/schemas/RideSamplesResponse' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/rides/{id}/reimport:
+    post:
+      tags: [Rides]
+      operationId: reimportRide
+      summary: Read a removed or failed ride's file again
+      security: [{ bearer: [] }, { apiKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What happened.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Envelope' }
+                  - properties:
+                      data:
+                        type: object
+                        required: [outcome]
+                        properties:
+                          outcome: { type: string, enum: [IMPORTED, FAILED, SKIPPED] }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ people (media search)
   /v1/people:
     get:
       tags: [People]
@@ -3985,6 +4094,92 @@ components:
       properties:
         own: { type: array, items: { $ref: '#/components/schemas/AgePhrase' } }
         effective: { type: array, description: The defaults with the owner's phrases applied., items: { $ref: '#/components/schemas/AgePhrase' } }
+    Ride:
+      type: object
+      description: Speeds in m/s, distances in metres, times in seconds.
+      required: [id, objectId, filename, status, gradeDerived]
+      properties:
+        id: { type: string, format: uuid }
+        objectId: { type: string, format: uuid, description: The FIT file. }
+        filename: { type: string }
+        status: { type: string, enum: [DONE, FAILED] }
+        error: { type: [string, 'null'], description: Why a FAILED file could not be read. }
+        startedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        distanceM: { type: [number, 'null'] }
+        elapsedS: { type: [number, 'null'] }
+        movingS: { type: [number, 'null'] }
+        ascentM: { type: [number, 'null'] }
+        descentM: { type: [number, 'null'] }
+        avgSpeed: { type: [number, 'null'] }
+        maxSpeed: { type: [number, 'null'] }
+        avgHr: { type: [integer, 'null'] }
+        maxHr: { type: [integer, 'null'] }
+        sport: { type: [string, 'null'] }
+        device: { type: [string, 'null'], examples: ['Magene (product 355)'] }
+        lapCount: { type: [integer, 'null'] }
+        sampleCount: { type: [integer, 'null'] }
+        gradeDerived: { type: boolean, description: True when the file had no gradient and it was computed from altitude and distance. }
+    RideLap:
+      type: object
+      required: [n]
+      properties:
+        n: { type: integer }
+        startedAt: { type: [string, 'null'], format: date-time }
+        endedAt: { type: [string, 'null'], format: date-time }
+        distanceM: { type: [number, 'null'] }
+        elapsedS: { type: [number, 'null'] }
+        avgSpeed: { type: [number, 'null'] }
+        maxSpeed: { type: [number, 'null'] }
+        avgHr: { type: [integer, 'null'] }
+        maxHr: { type: [integer, 'null'] }
+    RideDetail:
+      type: object
+      required: [ride, laps, route]
+      properties:
+        ride: { $ref: '#/components/schemas/Ride' }
+        laps: { type: array, items: { $ref: '#/components/schemas/RideLap' } }
+        route:
+          type: array
+          description: The route simplified to at most 500 points, each [lat, lon]. Owner only.
+          items: { type: array, minItems: 2, maxItems: 2, items: { type: number } }
+    RideSamples:
+      type: object
+      description: Samples as columns, one every `every` seconds (at most 5000 points). Null where the file has no value.
+      required: [every, t, distanceM, speed, heartRate, altitudeM, gradePct, cadence, power]
+      properties:
+        every: { type: integer }
+        t: { type: array, items: { type: string, format: date-time } }
+        distanceM: { type: array, items: { type: [number, 'null'] } }
+        speed: { type: array, items: { type: [number, 'null'] } }
+        heartRate: { type: array, items: { type: [integer, 'null'] } }
+        altitudeM: { type: array, items: { type: [number, 'null'] } }
+        gradePct: { type: array, items: { type: [number, 'null'] } }
+        cadence: { type: array, items: { type: [integer, 'null'] } }
+        power: { type: array, items: { type: [integer, 'null'] } }
+        positions:
+          type: [array, 'null']
+          description: '[lat, lon] per sample, only with positions=true.'
+          items: { type: [array, 'null'], items: { type: number } }
+    RideStats:
+      type: object
+      description: The owner's own speeds over all rides, so "fast" can mean fast for this owner.
+      required: [rides]
+      properties:
+        rides: { type: integer }
+        speedP80: { type: [number, 'null'], description: m/s; 20 % of moving time is faster. }
+        speedP95: { type: [number, 'null'], description: m/s; 5 % of moving time is faster. }
+        maxSpeed: { type: [number, 'null'] }
+        maxHr: { type: [integer, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    RideListResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { type: array, items: { $ref: '#/components/schemas/Ride' } } } }]
+    RideDetailResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/RideDetail' } } }]
+    RideSamplesResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/RideSamples' } } }]
+    RideStatsResponse:
+      allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/RideStats' } } }]
     PersonResponse:
       allOf: [{ $ref: '#/components/schemas/Envelope' }, { properties: { data: { $ref: '#/components/schemas/Person' } } }]
     PersonListResponse:
