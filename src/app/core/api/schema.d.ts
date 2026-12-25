@@ -875,11 +875,14 @@ export interface paths {
         };
         /**
          * What a video's telemetry overlay shows, and the ride it was filmed on
-         * @description The worker reads the dashboard overlay of ride videos (distance, heart rate, speed) about once a
-         *     second, at most 60 frames, and places the clip on one of the owner's rides when at least three
-         *     readings agree with the ride's samples. A value is reported only when it is read next to its label
-         *     or unit and agrees with the clip's other frames. 404 until the video has been looked at, and for
-         *     files that are not videos.
+         * @description The worker reads the dashboard overlay of ride videos (distance, heart rate, speed, heading) about
+         *     once a second, at most 60 frames, and places the clip on one of the owner's rides when at least three
+         *     readings agree with the ride's samples (by default within 3 bpm, 3 km/h and 15 degrees). When no ride
+         *     agrees that well but one agrees roughly (within twice the tolerances, at two or more readings), up to
+         *     three rides are offered as candidates: confirm one with PUT ride-match at its startOnRide, or reject
+         *     them with DELETE ride-match. A value is reported only when it is read next to its label or unit and
+         *     agrees with the clip's other frames. 404 until the video has been looked at, and for files that are
+         *     not videos.
          */
         get: operations["getVideoOverlay"];
         put?: never;
@@ -907,8 +910,9 @@ export interface paths {
         put: operations["setRideMatch"];
         post?: never;
         /**
-         * Take a clip off its ride
-         * @description The clip goes back to the date and position in its file and is not matched again automatically.
+         * Take a clip off its ride, or reject the rides offered for it
+         * @description The clip goes back to the date and position in its file and is not matched again automatically. 404
+         *     when it has neither a match nor candidates.
          */
         delete: operations["removeRideMatch"];
         options?: never;
@@ -2921,7 +2925,23 @@ export interface components {
             distanceKm?: number | null;
             heartRate?: number | null;
             speedKmh?: number | null;
+            /** @description Degrees clockwise from north. */
+            headingDeg?: number | null;
             confidence: number;
+        };
+        /** @description A ride the clip may have been filmed on, offered because its values agree only roughly. */
+        RideCandidate: {
+            /** Format: uuid */
+            rideId: string;
+            /** Format: date-time */
+            rideStartedAt: string;
+            /** Format: date-time */
+            startOnRide: string;
+            confidence: number;
+            /** @description Readings that agree roughly at this start. */
+            agreeing: number;
+            /** @description Readings that could be looked up on the ride. */
+            tried: number;
         };
         VideoOverlay: {
             /**
@@ -2933,6 +2953,8 @@ export interface components {
             frames?: number | null;
             readings: components["schemas"]["OverlayReading"][];
             match?: components["schemas"]["RideMatch"] | null;
+            /** @description Rides offered to confirm, best first; empty when the clip is placed or none is close. */
+            candidates: components["schemas"]["RideCandidate"][];
         };
         /** @description Samples as columns, one every `every` seconds (at most 5000 points). Null where the file has no value. */
         RideSamples: {

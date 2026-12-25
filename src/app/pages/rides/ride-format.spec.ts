@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartPath, duration, km, kmh, range, routePath } from './ride-format';
+import { chartPath, duration, km, kmh, localTime, range, routePath, shifted, startOnRideAt } from './ride-format';
 
 describe('ride formatting', () => {
   it('writes distances, speeds and durations', () => {
@@ -26,5 +26,16 @@ describe('ride formatting', () => {
     const square = routePath([[0, 0], [0.01, 0], [0.01, 0.01], [0, 0.01]], 100, 100);
     expect(square.split(' ')).toEqual(['0.0,100.0', '0.0,0.0', '100.0,0.0', '100.0,100.0']);
     expect(routePath([[1, 1]], 100, 100)).toBe('');
+  });
+  it('turns a time of day on the ride into an instant and back', () => {
+    const ride = '2026-11-22T05:05:58Z';
+    expect(startOnRideAt(ride, '07:09:25')).toBe('2026-11-22T05:09:25Z');
+    expect(startOnRideAt(ride, '7:30')).toBe('2026-11-22T05:30:00Z');
+    expect(localTime('2026-11-22T05:09:25Z')).toBe('07:09:25');
+    expect(startOnRideAt(ride, '25:00')).toBeNull();
+    expect(startOnRideAt(ride, 'soon')).toBeNull();
+    // A ride from 23:30 past midnight.
+    expect(startOnRideAt('2026-11-22T21:30:00Z', '00:15:00')).toBe('2026-11-22T22:15:00Z');
+    expect(shifted('2026-11-22T05:09:25Z', -5)).toBe('2026-11-22T05:09:20Z');
   });
 });

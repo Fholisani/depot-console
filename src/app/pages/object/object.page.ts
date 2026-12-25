@@ -16,7 +16,8 @@ import {
 } from '@ionic/angular';
 import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
-import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
+import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Ride, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
+import { km, localTime, shifted, startOnRideAt } from '../rides/ride-format';
 import { dayOf, deviceText, noonOf, placesText, takenText } from '../../core/ui/facts';
 import { hasPicture, kindOf, linkStats } from '../../core/ui/media';
 import { canShareNatively, fileMessage, messageText, shareNatively, type ShareMessage } from '../../core/ui/share-message';
@@ -81,15 +82,6 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
             </p>
           }
           @if (deviceLine(); as dv) { <p class="muted">{{ dv }}</p> }
-          @if (overlay()?.match; as m) {
-            <p>On the <a [routerLink]="['/app/rides', m.rideId]">ride of {{ m.rideStartedAt | date: 'd MMM y, HH:mm' }}</a>
-              from {{ m.startOnRide | date: 'HH:mm:ss' }}
-              <span class="muted">· {{ m.method === 'manual' ? 'placed by you' : m.agreeing + ' overlay readings agree' }}</span>
-              @if (session.canWrite() && o.status === 'ACTIVE') {
-                <ion-button size="small" fill="clear" (click)="removeRideMatch()" [disabled]="busy()">Take off the ride</ion-button>
-              }
-            </p>
-          }
           @if (session.canWrite() && o.status === 'ACTIVE') {
             <div class="taken-edit">
               <ion-input type="date" label="Date taken" labelPlacement="floating" [(ngModel)]="takenDay"
@@ -99,6 +91,60 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
                 <ion-button size="small" fill="clear" (click)="useFileDate()" [disabled]="busy()">Use the file's date</ion-button>
               }
             </div>
+          }
+        </div>
+      }
+      @if (isVideo()) {
+        @let canEdit = session.canWrite() && o.status === 'ACTIVE';
+        @let ov = overlay();
+        <div class="ride-match">
+          @if (ov?.match; as m) {
+            <p>Filmed on the <a [routerLink]="['/app/rides', m.rideId]">ride of {{ m.rideStartedAt | date: 'd MMM y, HH:mm' }}</a>
+              from {{ localTime(m.startOnRide) }}
+              <span class="muted">· {{ m.method === 'manual' ? 'placed by you' : m.agreeing + ' overlay readings agree' }}</span></p>
+            @if (canEdit) {
+              <div class="shift" role="group" aria-label="Shift the start on the ride">
+                @for (s of shifts; track s) {
+                  <ion-button size="small" fill="outline" (click)="shiftMatch(s)" [disabled]="busy()">{{ s > 0 ? '+' : '−' }}{{ abs(s) }} s</ion-button>
+                }
+                <ion-button size="small" fill="clear" color="danger" (click)="removeRideMatch()" [disabled]="busy()">Take off the ride</ion-button>
+              </div>
+            }
+          } @else if (ov && ov.candidates.length > 0) {
+            <p>Maybe filmed on:</p>
+            <ul class="candidates">
+              @for (c of ov.candidates; track c.rideId) {
+                <li>
+                  <a [routerLink]="['/app/rides', c.rideId]">ride of {{ c.rideStartedAt | date: 'd MMM y, HH:mm' }}</a>
+                  from {{ localTime(c.startOnRide) }}
+                  <span class="muted">· {{ c.agreeing }} of {{ c.tried }} readings roughly agree</span>
+                  @if (canEdit) {
+                    <ion-button size="small" (click)="confirmCandidate(c.rideId, c.startOnRide)" [disabled]="busy()">This one</ion-button>
+                  }
+                </li>
+              }
+            </ul>
+            @if (canEdit) {
+              <ion-button size="small" fill="clear" (click)="rejectCandidates()" [disabled]="busy()">None of these</ion-button>
+            }
+          } @else if (ov?.status === 'DONE') {
+            <p class="muted">The overlay was read, but it does not fit any of your rides.</p>
+          }
+          @if (canEdit && !ov?.match) {
+            @if (!linking()) {
+              <ion-button size="small" fill="outline" (click)="startLinking()" [disabled]="busy()">Place on a ride…</ion-button>
+            } @else {
+              <div class="link-form">
+                <ion-select label="Ride" labelPlacement="floating" interface="popover" [(ngModel)]="linkRide">
+                  @for (r of rides(); track r.id) {
+                    <ion-select-option [value]="r.id">{{ r.startedAt | date: 'd MMM y, HH:mm' }} · {{ km(r.distanceM) }}</ion-select-option>
+                  }
+                </ion-select>
+                <ion-input type="time" step="1" label="First frame filmed at" labelPlacement="floating" [(ngModel)]="linkTime" />
+                <ion-button size="small" (click)="saveLink()" [disabled]="busy() || !linkRide || !linkTime">Place</ion-button>
+                <ion-button size="small" fill="clear" (click)="linking.set(false)">Cancel</ion-button>
+              </div>
+            }
           }
         </div>
       }
@@ -301,6 +347,10 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
     .share-row { display: grid; gap: 0.15rem; margin-top: 0.9rem; padding-top: 0.6rem; border-top: 1px solid var(--ion-color-light-shade); }
     .muted { color: var(--ion-color-medium); }
     .facts p { margin: 0.2rem 0; }
+    .ride-match p { margin: 0.2rem 0; }
+    .ride-match .shift, .ride-match .link-form { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+    .ride-match .link-form ion-select, .ride-match .link-form ion-input { max-width: 16rem; }
+    .ride-match .candidates { padding-left: 1.1rem; margin: 0.2rem 0; }
     .facts .osm { display: block; font-size: 0.75rem; }
     .taken-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; max-width: 28rem; }
     .taken-edit ion-input { flex: 1 1 10rem; }
@@ -371,6 +421,15 @@ export class ObjectPage implements OnInit, OnDestroy {
   protected readonly facts = signal<MediaFacts | null>(null);
   /** A video's telemetry overlay and the ride it was placed on (videos only). */
   protected readonly overlay = signal<VideoOverlay | null>(null);
+  protected readonly isVideo = signal(false);
+  protected readonly rides = signal<Ride[]>([]);
+  protected readonly linking = signal(false);
+  protected linkRide = '';
+  protected linkTime = '';
+  protected readonly shifts = [-5, -1, 1, 5];
+  protected readonly localTime = localTime;
+  protected readonly km = km;
+  protected readonly abs = Math.abs;
   protected takenDay = '';
   protected readonly today = new Date().toISOString().slice(0, 10);
   protected readonly takenLine = (): string | null => {
@@ -444,11 +503,48 @@ export class ObjectPage implements OnInit, OnDestroy {
 
   private loadOverlay(o: DepotObject): void {
     const latest = o.latest;
-    if (!latest || kindOf(latest.filename, latest.contentType) !== 'video') {
+    this.isVideo.set(!!latest && kindOf(latest.filename, latest.contentType) === 'video');
+    this.linking.set(false);
+    if (!this.isVideo()) {
       this.overlay.set(null);
       return;
     }
     this.api.overlay(this.id).subscribe({ next: (v) => this.overlay.set(v), error: () => this.overlay.set(null) });
+  }
+  protected startLinking(): void {
+    this.linking.set(true);
+    this.api.rides().subscribe({
+      next: (r) => {
+        const done = r.filter((x) => x.status === 'DONE' && !!x.startedAt);
+        this.rides.set(done);
+        if (!this.linkRide && done.length > 0) {
+          this.linkRide = done[0].id;
+        }
+      },
+      error: (e: ApiError) => this.problem.set(describeError(e, PROBLEMS)),
+    });
+  }
+  protected saveLink(): void {
+    const ride = this.rides().find((r) => r.id === this.linkRide);
+    const at = ride?.startedAt ? startOnRideAt(ride.startedAt, this.linkTime) : null;
+    if (!ride || !at) {
+      this.problem.set('Choose a ride and the time of day the clip starts.');
+      return;
+    }
+    this.run(() => this.api.setRideMatch(this.id, ride.id, at), () => this.done('Placed on the ride.'));
+  }
+  protected confirmCandidate(rideId: string, startOnRide: string): void {
+    this.run(() => this.api.setRideMatch(this.id, rideId, startOnRide), () => this.done('Placed on the ride.'));
+  }
+  protected shiftMatch(seconds: number): void {
+    const m = this.overlay()?.match;
+    if (m) {
+      this.run(() => this.api.setRideMatch(this.id, m.rideId, shifted(m.startOnRide, seconds)),
+        () => this.done(`Moved ${seconds > 0 ? 'later' : 'earlier'} by ${Math.abs(seconds)} s.`));
+    }
+  }
+  protected rejectCandidates(): void {
+    this.run(() => this.api.removeRideMatch(this.id), () => this.done('Not offered again.'));
   }
   protected async removeRideMatch(): Promise<void> {
     const ok = await this.confirm.ask({

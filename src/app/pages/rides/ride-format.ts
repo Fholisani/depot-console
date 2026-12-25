@@ -81,3 +81,31 @@ export function routePath(route: readonly number[][], width: number, height: num
     .map((p, i) => `${(offX + (xs[i] - minX) * scale).toFixed(1)},${(offY + (maxY - p[0]) * scale).toFixed(1)}`)
     .join(' ');
 }
+/** South African time has no daylight saving: always UTC+2. */
+const SAST_MS = 2 * 3600 * 1000;
+/** "07:09:25" (South African time) of an instant. */
+export function localTime(iso: string): string {
+  return new Date(Date.parse(iso) + SAST_MS).toISOString().slice(11, 19);
+}
+/**
+ * The instant of a time of day ("07:09:25" or "07:09", South African time) on the day a ride started; a
+ * time before the ride's start by more than an hour is taken as the next day (a ride past midnight).
+ * Null when the time is not one.
+ */
+export function startOnRideAt(rideStartedAt: string, time: string): string | null {
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time.trim());
+  if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] ?? 0) > 59) {
+    return null;
+  }
+  const start = Date.parse(rideStartedAt);
+  const day = new Date(start + SAST_MS).toISOString().slice(0, 10);
+  let t = Date.parse(`${day}T${m[1].padStart(2, '0')}:${m[2]}:${m[3] ?? '00'}Z`) - SAST_MS;
+  if (t < start - 3600 * 1000) {
+    t += 24 * 3600 * 1000;
+  }
+  return new Date(t).toISOString().replace('.000Z', 'Z');
+}
+/** An instant moved by whole seconds. */
+export function shifted(iso: string, seconds: number): string {
+  return new Date(Date.parse(iso) + seconds * 1000).toISOString().replace('.000Z', 'Z');
+}
