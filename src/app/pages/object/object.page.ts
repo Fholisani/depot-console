@@ -16,8 +16,8 @@ import {
 } from '@ionic/angular';
 import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
-import type { AlbumRef, DepotObject, MediaFacts, Namespace, Progress, Ride, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
-import { km, localTime, shifted, startOnRideAt } from '../rides/ride-format';
+import type { AlbumRef, DepotObject, MediaFacts, Namespace, Moment, Progress, Ride, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
+import { duration, km, localTime, shifted, startOnRideAt } from '../rides/ride-format';
 import { dayOf, deviceText, noonOf, placesText, takenText } from '../../core/ui/facts';
 import { hasPicture, kindOf, linkStats } from '../../core/ui/media';
 import { canShareNatively, fileMessage, messageText, shareNatively, type ShareMessage } from '../../core/ui/share-message';
@@ -109,6 +109,23 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
                 }
                 <ion-button size="small" fill="clear" color="danger" (click)="removeRideMatch()" [disabled]="busy()">Take off the ride</ion-button>
               </div>
+            }
+            @if (telemetry().length > 0) {
+              <details class="telemetry">
+                <summary>From the ride, every two seconds</summary>
+                <table>
+                  <thead><tr><th>In the clip</th><th>Time</th><th>Speed</th><th>Heart rate</th><th>Gradient</th><th>Elevation</th></tr></thead>
+                  <tbody>
+                    @for (t of telemetry(); track t.tStartMs) {
+                      <tr><td>{{ clipTime(t.tStartMs) }}</td><td>{{ t.takenAt ? localTime(t.takenAt) : '–' }}</td>
+                        <td>{{ t.speedKmh != null ? t.speedKmh.toFixed(1) + ' km/h' : '–' }}</td>
+                        <td>{{ t.heartRate != null ? t.heartRate + ' bpm' : '–' }}</td>
+                        <td>{{ t.gradePct != null ? t.gradePct.toFixed(1) + ' %' : '–' }}</td>
+                        <td>{{ t.altitudeM != null ? t.altitudeM.toFixed(0) + ' m' : '–' }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </details>
             }
           } @else if (ov && ov.candidates.length > 0) {
             <p>Maybe filmed on:</p>
@@ -350,6 +367,9 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
     .ride-match p { margin: 0.2rem 0; }
     .ride-match .shift, .ride-match .link-form { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
     .ride-match .link-form ion-select, .ride-match .link-form ion-input { max-width: 16rem; }
+    .ride-match .telemetry { margin: 0.4rem 0; font-size: 0.85rem; }
+    .ride-match .telemetry table { border-collapse: collapse; }
+    .ride-match .telemetry th, .ride-match .telemetry td { text-align: left; padding: 0.15rem 0.5rem; border-bottom: 1px solid var(--ion-color-light-shade); }
     .ride-match .candidates { padding-left: 1.1rem; margin: 0.2rem 0; }
     .facts .osm { display: block; font-size: 0.75rem; }
     .taken-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.4rem; max-width: 28rem; }
@@ -422,6 +442,9 @@ export class ObjectPage implements OnInit, OnDestroy {
   /** A video's telemetry overlay and the ride it was placed on (videos only). */
   protected readonly overlay = signal<VideoOverlay | null>(null);
   protected readonly isVideo = signal(false);
+  /** The ride's values every two seconds of a clip placed on a ride. */
+  protected readonly telemetry = signal<Moment[]>([]);
+  protected readonly clipTime = (ms: number): string => duration(ms / 1000);
   protected readonly rides = signal<Ride[]>([]);
   protected readonly linking = signal(false);
   protected linkRide = '';
@@ -507,9 +530,14 @@ export class ObjectPage implements OnInit, OnDestroy {
     this.linking.set(false);
     if (!this.isVideo()) {
       this.overlay.set(null);
+      this.telemetry.set([]);
       return;
     }
     this.api.overlay(this.id).subscribe({ next: (v) => this.overlay.set(v), error: () => this.overlay.set(null) });
+    this.api.moments(this.id).subscribe({
+      next: (m) => this.telemetry.set(m.filter((x) => x.kind === 'telemetry')),
+      error: () => this.telemetry.set([]),
+    });
   }
   protected startLinking(): void {
     this.linking.set(true);

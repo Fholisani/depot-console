@@ -65,6 +65,7 @@ export type RideStats = Schemas['RideStats'];
 export type RideClip = Schemas['RideClip'];
 export type RideMatch = Schemas['RideMatch'];
 export type VideoOverlay = Schemas['VideoOverlay'];
+export type Moment = Schemas['Moment'];
 export type DuplicateFile = Schemas['DuplicateFile'];
 export type DuplicateMatches = Schemas['DuplicateMatches'];
 /** What a file list shows, from search or from the database list. */

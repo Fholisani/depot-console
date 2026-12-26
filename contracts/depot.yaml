@@ -1387,6 +1387,31 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/objects/{id}/moments:
+    get:
+      tags: [Rides]
+      operationId: listMoments
+      summary: The moments of a video
+      description: |
+        Stretches of the current version that search can return, in time order. A clip placed on a ride has
+        a telemetry moment every two seconds (at least three) with the ride's time of day, position, speed,
+        heart rate, gradient and elevation at that second; they change with the match and go with it. Empty
+        for other files. Owner side only.
+      parameters:
+        - $ref: '#/components/parameters/XDepotTenant'
+        - $ref: '#/components/parameters/ObjectId'
+      responses:
+        '200':
+          description: The moments.
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Moment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/objects/{id}/ride-match:
     put:
       tags: [Rides]
@@ -4252,6 +4277,22 @@ components:
         speedKmh: { type: [integer, 'null'] }
         headingDeg: { type: [integer, 'null'], minimum: 0, maximum: 359, description: Degrees clockwise from north. }
         confidence: { type: number, minimum: 0, maximum: 1 }
+    Moment:
+      type: object
+      required: [kind, tStartMs, tEndMs]
+      properties:
+        kind: { type: string, enum: [frame, text, speech, telemetry] }
+        tStartMs: { type: integer, description: Milliseconds into the video. }
+        tEndMs: { type: integer }
+        takenAt: { type: [string, 'null'], format: date-time, description: When this moment was filmed. }
+        speedKmh: { type: [number, 'null'] }
+        heartRate: { type: [integer, 'null'] }
+        gradePct: { type: [number, 'null'] }
+        altitudeM: { type: [number, 'null'] }
+        lat: { type: [number, 'null'], format: double }
+        lon: { type: [number, 'null'], format: double }
+        roadRef: { type: [string, 'null'] }
+        roadName: { type: [string, 'null'] }
     RideCandidate:
       type: object
       description: A ride the clip may have been filmed on, offered because its values agree only roughly.

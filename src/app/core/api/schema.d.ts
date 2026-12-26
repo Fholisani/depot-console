@@ -893,6 +893,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/objects/{id}/moments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The moments of a video
+         * @description Stretches of the current version that search can return, in time order. A clip placed on a ride has
+         *     a telemetry moment every two seconds (at least three) with the ride's time of day, position, speed,
+         *     heart rate, gradient and elevation at that second; they change with the match and go with it. Empty
+         *     for other files. Owner side only.
+         */
+        get: operations["listMoments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/objects/{id}/ride-match": {
         parameters: {
             query?: never;
@@ -2928,6 +2951,28 @@ export interface components {
             /** @description Degrees clockwise from north. */
             headingDeg?: number | null;
             confidence: number;
+        };
+        Moment: {
+            /** @enum {string} */
+            kind: "frame" | "text" | "speech" | "telemetry";
+            /** @description Milliseconds into the video. */
+            tStartMs: number;
+            tEndMs: number;
+            /**
+             * Format: date-time
+             * @description When this moment was filmed.
+             */
+            takenAt?: string | null;
+            speedKmh?: number | null;
+            heartRate?: number | null;
+            gradePct?: number | null;
+            altitudeM?: number | null;
+            /** Format: double */
+            lat?: number | null;
+            /** Format: double */
+            lon?: number | null;
+            roadRef?: string | null;
+            roadName?: string | null;
         };
         /** @description A ride the clip may have been filmed on, offered because its values agree only roughly. */
         RideCandidate: {
@@ -5760,6 +5805,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VideoOverlay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMoments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Tenant slug, needed only when a user belongs to several tenants. Ignored for API keys. */
+                "X-Depot-Tenant"?: components["parameters"]["XDepotTenant"];
+            };
+            path: {
+                /** @description Object id. */
+                id: components["parameters"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The moments. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moment"][];
                 };
             };
             401: components["responses"]["Unauthorized"];

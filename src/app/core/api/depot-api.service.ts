@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, retry, throwError, timer } from 'rxjs'
 import { APP_CONFIG } from '../config/app-config';
 import { ApiError } from './api-error';
 import type {
-  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, AgePhrase, AgePhrases, FirstLogin, Ride, RideDetail, RideMatch, RideSamples, RideStats, VideoOverlay, LifecyclePreview, MediaFacts, Person, PersonBody, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
+  Album, AlbumAddResult, AlbumItemSort, BillingOverview, FileSort, OperatorPlanRequest, PlanOffer, PlanRequest, PlanRequestStarted, AlbumItemPage, AlbumMembership, AlbumRemoved, ApiKey, CompleteUpload, CopyResult, CreateAlbum, CreateUpload, CreatedApiKey, CreatedWebhook, DepotObject, DuplicateMatches, Envelope, FileCounts, FileGroupFilter, FilePage, AgePhrase, AgePhrases, FirstLogin, Ride, RideDetail, Moment, RideMatch, RideSamples, RideStats, VideoOverlay, LifecyclePreview, MediaFacts, Person, PersonBody, LifecycleRule, LifecycleRuleBody, Namespace, NamespaceSettings, NewApiKey, ObjectResult, OnboardingStep, PartTarget, Progress, RestoreResult, SearchResults, Share, ShareItemStat, SharedItemPage, SharedLink, SignupRequest, SignupResult, Tags, ThumbnailInfo, UpdateAlbum, Upload, UploadStatus, UsageReport, Version, ViewInfo, Webhook, WebhookBody, WhoAmI,
 } from './models';
 
 /** What a shared album item's URL points at: the 480 px tile, the 1600 px preview, or the file. */
@@ -260,6 +260,10 @@ export class DepotApi {
   /** What a video's telemetry overlay shows and the ride it was placed on; 404 until it has been looked at. */
   overlay(objectId: string): Observable<VideoOverlay> {
     return this.get<VideoOverlay>(`/v1/objects/${objectId}/overlay`);
+  }
+  /** A video's moments; for a clip on a ride, the ride's values every two seconds. */
+  moments(objectId: string): Observable<Moment[]> {
+    return this.get<Moment[]>(`/v1/objects/${objectId}/moments`);
   }
   setRideMatch(objectId: string, rideId: string, startOnRide: string): Observable<RideMatch> {
     return this.send<RideMatch>('PUT', `/v1/objects/${objectId}/ride-match`, { rideId, startOnRide });
