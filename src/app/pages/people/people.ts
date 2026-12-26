@@ -34,7 +34,25 @@ export function chipText(f: SearchFilter): string {
       return `📅 ${f.label}`;
     case 'type':
       return f.label;
+    case 'speed':
+      return `🚴 ${f.label}`;
+    case 'gradient':
+      return `⛰️ ${f.label}`;
+    case 'effort':
+      return `❤️ ${f.label}`;
     default:
       return f.label;
   }
+}
+
+/** The best moments of a search hit, as one line: "0:08 · 63 km/h, 0:10 · 58 km/h". */
+export function momentText(moments: readonly { tMs: number; reason: string }[] | undefined | null): string | null {
+  if (!moments || moments.length === 0) {
+    return null;
+  }
+  return moments.map((m) => {
+    const s = Math.floor(m.tMs / 1000);
+    const at = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    return m.reason ? `${at} · ${m.reason}` : at;
+  }).join(', ');
 }

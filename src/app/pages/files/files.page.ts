@@ -16,7 +16,7 @@ import type {
   Album, AlbumRef, FileCounts, FileGroupFilter, FileSort, ListedFile, Namespace, ObjectResult,
   SearchFilter,
 } from '../../core/api/models';
-import { chipText } from '../people/people';
+import { chipText, momentText } from '../people/people';
 import { DuplicateGuard } from '../../core/upload/duplicate-guard.service';
 import { AlbumDialogs } from '../../core/ui/album-dialogs.service';
 import { kindOf } from '../../core/ui/media';
@@ -77,7 +77,7 @@ interface UploadJob {
           }
         </ion-select>
       }
-      <ion-searchbar placeholder="Search: a file name, Montecasino, when Vhuhulu was a little baby" [debounce]="400"
+      <ion-searchbar placeholder="Search: a file name, Montecasino, when Vhuhulu was a little baby, moving very fast" [debounce]="400"
         [value]="initialQuery" (ionInput)="setQuery($event.detail.value ?? '')" />
     </div>
     @if (searching() && (understood().length > 0 || notes().length > 0)) {
@@ -197,8 +197,11 @@ interface UploadJob {
       @if (grid()) {
         <div class="grid">
           @for (hit of hits(); track hit.versionId; let i = $index) {
-            <app-file-tile [file]="hit" [selecting]="selecting()" [selected]="selected().has(hit.objectId)"
-              [mark]="markOf(hit.objectId)" (activate)="onActivate(hit, i)" />
+            <div>
+              <app-file-tile [file]="hit" [selecting]="selecting()" [selected]="selected().has(hit.objectId)"
+                [mark]="markOf(hit.objectId)" (activate)="onActivate(hit, i)" />
+              @if (momentLine(hit); as ml) { <p class="moments">{{ ml }}</p> }
+            </div>
           }
         </div>
       } @else {
@@ -222,6 +225,7 @@ interface UploadJob {
                 @if (namespaces().length > 1) { {{ hit.namespace }} · }
                 {{ bytes(hit.size) }} · {{ hit.contentType ?? 'unknown type' }}
               </p>
+              @if (momentLine(hit); as ml) { <p class="moments">{{ ml }}</p> }
             </ion-label>
             <ion-note slot="end">{{ hit.updatedAt | date: 'mediumDate' }}</ion-note>
           </ion-item>
@@ -257,6 +261,7 @@ interface UploadJob {
       flex-wrap: wrap; padding: 0.4rem 0.6rem; margin: 0.25rem 0; border-radius: 10px;
       background: var(--ion-color-primary-tint, #e8edff); }
     .mark { font-size: 0.8rem; margin-left: 0.35rem; color: #c79100; }
+    .moments { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--ion-color-primary); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
     .toolbar.single { grid-template-columns: 1fr; }
     @media (max-width: 40rem) { .toolbar { grid-template-columns: 1fr; } }
@@ -299,6 +304,8 @@ export class FilesPage implements OnInit {
   protected readonly understood = signal<SearchFilter[]>([]);
   protected readonly notes = signal<string[]>([]);
   protected readonly chip = chipText;
+  /** For speed, gradient and effort searches: where in the clip, and why ("0:08 · 63 km/h"). */
+  protected readonly momentLine = (hit: ListedFile): string | null => momentText('moments' in hit ? hit.moments : undefined);
   /** The search from the link (`?q=`), for example "Show files" on the People page. */
   protected initialQuery = '';
   private literal = false;

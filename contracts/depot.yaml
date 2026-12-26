@@ -2614,6 +2614,68 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /v1/operator/search-phrases:
+    get:
+      tags: [Operator]
+      operationId: operatorListSearchPhrases
+      summary: Speed, gradient and effort phrases of search
+      description: |
+        Each phrase stands for a level measured against the searching owner's rides: fast (top 20 % of their
+        speeds), very_fast (top 5 %), climb (gradient over +6 %), descent (below -4 %), hard_effort (heart
+        rate over 90 % of their highest). Without rides, fixed values apply (30 and 45 km/h, 170 bpm).
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: The phrases.
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/SearchPhrase' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Operator]
+      operationId: operatorAddSearchPhrase
+      summary: Add a phrase
+      description: Lower-cased and trimmed; searches use it within a minute.
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phrase, level]
+              properties:
+                phrase: { type: string, minLength: 2, maxLength: 40 }
+                level: { type: string, enum: [fast, very_fast, climb, descent, hard_effort] }
+                locale: { type: string, default: en }
+      responses:
+        '201':
+          description: Added.
+          headers: { X-Request-Id: { $ref: '#/components/headers/X-Request-Id' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchPhrase' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/operator/search-phrases/{phrase}:
+    delete:
+      tags: [Operator]
+      operationId: operatorRemoveSearchPhrase
+      summary: Remove a phrase
+      security:
+        - bearer: []
+      parameters:
+        - { name: phrase, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /v1/operator/plans:
     get:
       tags: [Operator]
@@ -4139,6 +4201,23 @@ components:
           type: array
           description: Names of the places the file was taken at, with aliases.
           items: { type: string }
+        moments:
+          type: array
+          description: |
+            Only for speed, gradient and effort searches ("moving very fast"): the file's best moments that
+            fit, best first, at most three.
+          items: { $ref: '#/components/schemas/SearchMoment' }
+    SearchMoment:
+      type: object
+      required: [tMs, kind, reason]
+      properties:
+        tMs: { type: integer, description: Milliseconds into the video. }
+        kind: { type: string, enum: [frame, text, speech, telemetry] }
+        takenAt: { type: string, format: date-time }
+        speedKmh: { type: number }
+        heartRate: { type: integer }
+        gradePct: { type: number }
+        reason: { type: string, examples: ['63 km/h', '175 bpm, -6.0 %'] }
     SearchResults:
       type: object
       required: [items]
@@ -4155,13 +4234,20 @@ components:
           type: array
           description: What could not be applied and why, for example a person without a birth date.
           items: { type: string }
+    SearchPhrase:
+      type: object
+      required: [phrase, level, locale]
+      properties:
+        phrase: { type: string }
+        level: { type: string, enum: [fast, very_fast, climb, descent, hard_effort] }
+        locale: { type: string }
     SearchFilter:
       type: object
       required: [type, label, value]
       properties:
-        type: { type: string, enum: [person, age, place, date, type] }
-        label: { type: string, examples: ['Vhuhulu', 'little baby (Feb 2022 to Feb 2023)', 'Montecasino'] }
-        value: { type: string, description: 'The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, or the type.' }
+        type: { type: string, enum: [person, age, place, date, type, speed, gradient, effort] }
+        label: { type: string, examples: ['Vhuhulu', 'little baby (Feb 2022 to Feb 2023)', 'Montecasino', 'very fast (over 58 km/h, your top 5 %)'] }
+        value: { type: string, description: 'The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, the type, or the level (fast, very_fast, climb, descent, hard_effort).' }
     Person:
       type: object
       required: [id, name, birthPrecision, albumIds, fileCount]

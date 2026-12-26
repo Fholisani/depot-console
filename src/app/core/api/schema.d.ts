@@ -1757,6 +1757,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/search-phrases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speed, gradient and effort phrases of search
+         * @description Each phrase stands for a level measured against the searching owner's rides: fast (top 20 % of their
+         *     speeds), very_fast (top 5 %), climb (gradient over +6 %), descent (below -4 %), hard_effort (heart
+         *     rate over 90 % of their highest). Without rides, fixed values apply (30 and 45 km/h, 170 bpm).
+         */
+        get: operations["operatorListSearchPhrases"];
+        put?: never;
+        /**
+         * Add a phrase
+         * @description Lower-cased and trimmed; searches use it within a minute.
+         */
+        post: operations["operatorAddSearchPhrase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/search-phrases/{phrase}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a phrase */
+        delete: operations["operatorRemoveSearchPhrase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/plans": {
         parameters: {
             query?: never;
@@ -2799,6 +2842,27 @@ export interface components {
             hasPosition?: boolean;
             /** @description Names of the places the file was taken at, with aliases. */
             placeNames?: string[];
+            /**
+             * @description Only for speed, gradient and effort searches ("moving very fast"): the file's best moments that
+             *     fit, best first, at most three.
+             */
+            moments?: components["schemas"]["SearchMoment"][];
+        };
+        SearchMoment: {
+            /** @description Milliseconds into the video. */
+            tMs: number;
+            /** @enum {string} */
+            kind: "frame" | "text" | "speech" | "telemetry";
+            /** Format: date-time */
+            takenAt?: string;
+            speedKmh?: number;
+            heartRate?: number;
+            gradePct?: number;
+            /**
+             * @example 63 km/h
+             * @example 175 bpm, -6.0 %
+             */
+            reason: string;
         };
         SearchResults: {
             items: components["schemas"]["SearchHit"][];
@@ -2809,16 +2873,23 @@ export interface components {
             /** @description What could not be applied and why, for example a person without a birth date. */
             notes?: string[];
         };
+        SearchPhrase: {
+            phrase: string;
+            /** @enum {string} */
+            level: "fast" | "very_fast" | "climb" | "descent" | "hard_effort";
+            locale: string;
+        };
         SearchFilter: {
             /** @enum {string} */
-            type: "person" | "age" | "place" | "date" | "type";
+            type: "person" | "age" | "place" | "date" | "type" | "speed" | "gradient" | "effort";
             /**
              * @example Vhuhulu
              * @example little baby (Feb 2022 to Feb 2023)
              * @example Montecasino
+             * @example very fast (over 58 km/h, your top 5 %)
              */
             label: string;
-            /** @description The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, or the type. */
+            /** @description The person id, the date range (2022-02-14/2023-02-14), the place name, the month or year, the type, or the level (fast, very_fast, climb, descent, hard_effort). */
             value: string;
         };
         Person: {
@@ -7369,6 +7440,86 @@ export interface operations {
         };
         responses: {
             204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    operatorListSearchPhrases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phrases. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPhrase"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    operatorAddSearchPhrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phrase: string;
+                    /** @enum {string} */
+                    level: "fast" | "very_fast" | "climb" | "descent" | "hard_effort";
+                    /** @default en */
+                    locale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPhrase"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    operatorRemoveSearchPhrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                phrase: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
