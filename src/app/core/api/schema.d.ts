@@ -2870,8 +2870,14 @@ export interface components {
             nextCursor?: string | null;
             /** @description What the words were understood as; empty when nothing was (or with `literal=true`). */
             filters?: components["schemas"]["SearchFilter"][];
-            /** @description What could not be applied and why, for example a person without a birth date. */
+            /** @description What could not be applied and why, for example a person without a birth date, or that search is limited. */
             notes?: string[];
+            /**
+             * @description True when Elasticsearch did not answer and the results come from the database: file names, tags,
+             *     dates, places, device, type, people, albums, rides and moments, newest first, without ranking or
+             *     text found inside files. `nextCursor` then starts with `pg:`. It is tried again within half a minute.
+             */
+            limited?: boolean;
         };
         SearchPhrase: {
             phrase: string;

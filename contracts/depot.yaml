@@ -4232,8 +4232,14 @@ components:
           items: { $ref: '#/components/schemas/SearchFilter' }
         notes:
           type: array
-          description: What could not be applied and why, for example a person without a birth date.
+          description: What could not be applied and why, for example a person without a birth date, or that search is limited.
           items: { type: string }
+        limited:
+          type: boolean
+          description: |
+            True when Elasticsearch did not answer and the results come from the database: file names, tags,
+            dates, places, device, type, people, albums, rides and moments, newest first, without ranking or
+            text found inside files. `nextCursor` then starts with `pg:`. It is tried again within half a minute.
     SearchPhrase:
       type: object
       required: [phrase, level, locale]
