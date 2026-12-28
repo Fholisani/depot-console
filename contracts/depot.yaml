@@ -4520,7 +4520,7 @@ components:
       properties:
         name: { type: string, description: 'For example Montecasino, Fourways, Johannesburg, Gauteng.' }
         kind: { type: string, enum: [venue, area, suburb, city, province, country] }
-        source: { type: string, enum: [gps, inherited], description: gps is from the file's own position. }
+        source: { type: string, enum: [gps, inherited], description: 'gps is from the file''s own position; inherited is taken from the owner''s files taken within an hour (marked approximate), only for files without a position.' }
         confidence: { type: number, format: float, minimum: 0, maximum: 1 }
         approx: { type: boolean }
     MediaFacts:

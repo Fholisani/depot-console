@@ -29,6 +29,11 @@ export function placesText(places: readonly FilePlace[] | undefined): string {
   return (places ?? []).map((p) => p.name).join(', ');
 }
 
+/** True when the places were not read from this file's position but taken from photos taken around the same time. */
+export function placesInherited(places: readonly FilePlace[] | undefined): boolean {
+  return (places ?? []).length > 0 && (places ?? []).every((p) => p.source === 'inherited');
+}
+
 /** The specific place (venue or area), when there is one: what to show next to the date. */
 export function mainPlace(places: readonly FilePlace[] | undefined): FilePlace | null {
   return (places ?? []).find((p) => p.kind === 'venue' || p.kind === 'area') ?? (places ?? [])[0] ?? null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FilePlace } from '../api/models';
-import { dayOf, deviceText, mainPlace, noonOf, placesText, takenText } from './facts';
+import { dayOf, deviceText, mainPlace, noonOf, placesInherited, placesText, takenText } from './facts';
 
 const place = (name: string, kind: FilePlace['kind']): FilePlace => ({ name, kind, source: 'gps', confidence: 0.9, approx: false });
 
@@ -27,6 +27,14 @@ describe('facts helpers', () => {
     expect(mainPlace([])).toBeNull();
     expect(mainPlace(undefined)).toBeNull();
     expect(placesText(undefined)).toBe('');
+  });
+
+  it('knows when the places were taken from photos around the same time', () => {
+    const inherited = { ...place('Gauteng', 'province'), source: 'inherited' as const, approx: true };
+    expect(placesInherited([inherited, { ...inherited, name: 'South Africa', kind: 'country' }])).toBe(true);
+    expect(placesInherited([place('Montecasino', 'venue')])).toBe(false);
+    expect(placesInherited([])).toBe(false);
+    expect(placesInherited(undefined)).toBe(false);
   });
 
   it('names the device without repeating the make', () => {

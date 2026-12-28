@@ -18,7 +18,7 @@ import { ApiError } from '../../core/api/api-error';
 import { DepotApi } from '../../core/api/depot-api.service';
 import type { AlbumRef, DepotObject, MediaFacts, Namespace, Moment, Progress, Ride, Share, Version, VideoOverlay, ViewInfo } from '../../core/api/models';
 import { duration, km, localTime, shifted, startOnRideAt } from '../rides/ride-format';
-import { dayOf, deviceText, noonOf, placesText, takenText } from '../../core/ui/facts';
+import { dayOf, deviceText, noonOf, placesInherited, placesText, takenText } from '../../core/ui/facts';
 import { hasPicture, kindOf, linkStats } from '../../core/ui/media';
 import { canShareNatively, fileMessage, messageText, shareNatively, type ShareMessage } from '../../core/ui/share-message';
 import { SessionService } from '../../core/tenant/session.service';
@@ -77,7 +77,8 @@ const PROBLEMS: Partial<Record<ApiError['reason'], string>> = {
         <div class="facts">
           @if (takenLine(); as t) { <p>{{ t }}</p> }
           @if (placeLine(); as pl) {
-            <p>At {{ pl }}
+            <p>{{ placesGuessed() ? 'Probably at' : 'At' }} {{ pl }}
+              @if (placesGuessed()) { <ion-note class="osm">No position in this file: the place is from photos taken around the same time.</ion-note> }
               <ion-note class="osm">Place names © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</ion-note>
             </p>
           }
@@ -460,6 +461,7 @@ export class ObjectPage implements OnInit, OnDestroy {
     return f ? takenText(f) : null;
   };
   protected readonly placeLine = (): string => placesText(this.facts()?.places);
+  protected readonly placesGuessed = (): boolean => placesInherited(this.facts()?.places);
   protected readonly deviceLine = (): string | null => {
     const f = this.facts();
     return f ? deviceText(f) : null;

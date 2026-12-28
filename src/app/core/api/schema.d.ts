@@ -3204,7 +3204,7 @@ export interface components {
             /** @enum {string} */
             kind: "venue" | "area" | "suburb" | "city" | "province" | "country";
             /**
-             * @description gps is from the file's own position.
+             * @description gps is from the file's own position; inherited is taken from the owner's files taken within an hour (marked approximate), only for files without a position.
              * @enum {string}
              */
             source: "gps" | "inherited";
